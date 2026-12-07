@@ -125,11 +125,12 @@ internal sealed class TrayController : ApplicationContext
         NotificationAccess access = await _watcher.RequestAccessAsync();
         Refresh();
 
-        if (access != NotificationAccess.Denied)
+        // Packaged desktop apps often get no consent prompt (Unspecified), so the settings page is the way in.
+        if (access is NotificationAccess.Granted or NotificationAccess.Unavailable)
             return;
 
         DialogResult open = MessageBox.Show(
-            "Notification access was denied. Open the Windows notification privacy settings?",
+            "Windows did not grant notification access. Open the notification privacy settings to allow Overtray?",
             "Overtray",
             MessageBoxButtons.YesNo,
             MessageBoxIcon.Warning);

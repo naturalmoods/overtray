@@ -54,6 +54,7 @@ internal sealed class NotificationWatcher : IDisposable
         try
         {
             var status = await UserNotificationListener.Current.RequestAccessAsync().AsTask().ConfigureAwait(false);
+            _log.LogInformation("Notification access request returned {Status}", status);
             next = Map(status);
         }
         catch (Exception ex)
