@@ -1,0 +1,15 @@
+version: 2
+updates:
+  # The projects live in src/* and tests/*; NuGet has no central package file.
+  - package-ecosystem: nuget
+    directories:
+      - /src/*
+      - /tests/*
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

@@ -1,0 +1,93 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      # The release attaches the public certificate; it has to be in the repository
+      # so users can verify what they are trusting, and so the checksum step sees it.
+      - name: Check public certificate
+        shell: pwsh
+        run: |
+          if (-not (Test-Path 'packaging/overtray.cer')) {
+            Write-Error 'packaging/overtray.cer is missing. The maintainer must commit the public certificate of the release signing key (the .cer that matches SIGNING_PFX_BASE64) before the first release.'
+            exit 1
+          }
+
+      - name: Version
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF_NAME -match '^v(\d+\.\d+\.\d+)$') {
+            $version = $Matches[1]
+          } else {
+            Write-Error "Tag '$env:GITHUB_REF_NAME' is not v<major>.<minor>.<patch>, e.g. v1.2.3."
+            exit 1
+          }
+          "APP_VERSION=$version" >> $env:GITHUB_ENV
+          "MSIX_VERSION=$version.0" >> $env:GITHUB_ENV
+
+      - run: dotnet test tests/Overtray.Core.Tests -c Release
+
+      - name: Publish
+        shell: pwsh
+        run: dotnet publish src/Overtray.App -c Release -r win-x64 --self-contained -p:Version=$env:APP_VERSION -o out/app
+
+      - name: Signing certificate
+        shell: pwsh
+        env:
+          PFX_B64: ${{ secrets.SIGNING_PFX_BASE64 }}
+        run: |
+          if (-not $env:PFX_B64) {
+            Write-Error 'Secret SIGNING_PFX_BASE64 is not set.'
+            exit 1
+          }
+          [IO.File]::WriteAllBytes("$env:RUNNER_TEMP\sign.pfx", [Convert]::FromBase64String($env:PFX_B64))
+
+      - name: Package and sign MSIX
+        shell: pwsh
+        env:
+          PFX_PASSWORD: ${{ secrets.SIGNING_PFX_PASSWORD }}
+          PUBLISHER: ${{ vars.MSIX_PUBLISHER }}
+        run: |
+          if (-not $env:PUBLISHER) {
+            Write-Error 'Repository variable MSIX_PUBLISHER is not set (e.g. CN=Overtray Dev).'
+            exit 1
+          }
+          if (-not $env:PFX_PASSWORD) {
+            Write-Error 'Secret SIGNING_PFX_PASSWORD is not set.'
+            exit 1
+          }
+          ./packaging/build-msix.ps1 -AppDir out/app -Version $env:MSIX_VERSION -Publisher $env:PUBLISHER -PfxPath "$env:RUNNER_TEMP\sign.pfx" -PfxPassword $env:PFX_PASSWORD
+
+      - name: Checksums
+        shell: pwsh
+        run: |
+          Get-FileHash out/*.msix, packaging/overtray.cer -Algorithm SHA256 |
+            ForEach-Object { "$($_.Hash.ToLower())  $(Split-Path $_.Path -Leaf)" } |
+            Set-Content out/SHA256SUMS -Encoding utf8
+
+      - name: GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # PowerShell does not expand wildcards for native commands.
+          $msix = (Get-ChildItem out/*.msix).FullName
+          gh release create $env:GITHUB_REF_NAME $msix packaging/overtray.cer out/SHA256SUMS --title $env:GITHUB_REF_NAME --generate-notes
+
+      - name: Remove the signing certificate
+        if: always()
+        shell: pwsh
+        run: Remove-Item "$env:RUNNER_TEMP\sign.pfx" -ErrorAction SilentlyContinue

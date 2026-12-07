@@ -1,0 +1,523 @@
+:root {
+  color-scheme: dark;
+  --bg: #0a0c10;
+  --surface: #141922;
+  --surface-raised: #1b2230;
+  --border: #2a3444;
+  --text: #eef2f8;
+  --muted: #9aa7ba;
+  --accent: #8ab4ff;
+  --accent-solid: #2f6feb;
+  --good: #4ade80;
+  --bad: #ff8f8f;
+  --warn: #fbbf24;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html {
+  height: 100%;
+}
+
+body {
+  height: 100vh;
+  height: 100dvh;
+  margin: 0;
+  padding: calc(10px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left));
+  overflow: hidden;
+  background: radial-gradient(120% 80% at 50% -10%, #141c2b 0%, var(--bg) 55%) fixed;
+  color: var(--text);
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-size: 17px;
+  line-height: 1.35;
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  gap: 12px;
+}
+
+.topbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 2px 4px;
+}
+
+.brand {
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.connection {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: rgba(20, 25, 34, 0.8);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.connection-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--warn);
+  box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.14);
+}
+
+.connection[data-state='live'] {
+  color: var(--text);
+}
+
+.connection[data-state='live'] .connection-dot {
+  background: var(--good);
+  box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.16);
+}
+
+.connection[data-state='down'] {
+  color: var(--bad);
+  border-color: rgba(255, 143, 143, 0.35);
+}
+
+.connection[data-state='down'] .connection-dot {
+  background: var(--bad);
+  box-shadow: 0 0 0 3px rgba(255, 143, 143, 0.14);
+}
+
+.stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 4px;
+  touch-action: none;
+}
+
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 22px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  background: linear-gradient(155deg, var(--surface-raised), var(--surface) 70%);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.35);
+}
+
+.latest {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+
+.latest-card {
+  flex: 1;
+  gap: 18px;
+  padding: 26px 24px;
+}
+
+.card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(130% 90% at 50% 0%, rgba(138, 180, 255, 0.35), rgba(138, 180, 255, 0) 70%);
+}
+
+.card.flash::after {
+  animation: flash 900ms ease-out;
+}
+
+@keyframes flash {
+  0% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.card-app {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.card-time {
+  flex: none;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.card-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.card-lines p {
+  margin: 0;
+  font-size: clamp(19px, 5.6vw, 27px);
+  line-height: 1.22;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.latest-card .card-lines p:first-child {
+  font-weight: 650;
+}
+
+.history-card {
+  gap: 8px;
+  padding: 16px 18px;
+  border-radius: 18px;
+  box-shadow: none;
+}
+
+.history-card .card-app {
+  font-size: 12px;
+}
+
+.history-card .card-lines p {
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 24px;
+  border: 1px dashed var(--border);
+  border-radius: 24px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.empty-mark {
+  position: relative;
+  width: 58px;
+  height: 58px;
+  border: 2px dashed var(--border);
+  border-radius: 50%;
+}
+
+.empty-mark::after {
+  content: '';
+  position: absolute;
+  inset: 22px;
+  border-radius: 50%;
+  background: var(--border);
+}
+
+.empty p {
+  max-width: 22ch;
+  margin: 0;
+  font-size: clamp(17px, 4.4vw, 21px);
+  font-weight: 600;
+}
+
+.history-open {
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.history-open:hover {
+  background: var(--surface-raised);
+}
+
+.audio {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.audio-title {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.audio-devices {
+  display: flex;
+  gap: 8px;
+}
+
+.audio-device {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 52px;
+  padding: 8px 10px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.15;
+  text-align: center;
+  cursor: pointer;
+  transition: background-color 150ms, border-color 150ms, color 150ms;
+}
+
+/* Device names like "Speakers (Realtek(R) Audio)" need two lines to stay distinguishable.
+   The clamp sits on an inner span: Chromium does not clamp lines on a <button> itself. */
+.audio-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.audio-device:hover {
+  border-color: #3b4a61;
+}
+
+.audio-device.active {
+  border-color: var(--accent-solid);
+  background: var(--accent-solid);
+  color: #fff;
+}
+
+.audio-device.pending {
+  opacity: 0.7;
+}
+
+.audio-device[disabled] {
+  cursor: progress;
+}
+
+.audio-device:focus-visible,
+.history-open:focus-visible,
+.ghost:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.error {
+  margin: 0;
+  color: var(--bad);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.history {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: calc(14px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+  background: var(--bg);
+  visibility: hidden;
+  transform: translateY(100%);
+  transition: transform 260ms cubic-bezier(0.22, 0.8, 0.24, 1), visibility 0s linear 260ms;
+}
+
+.history.open {
+  visibility: visible;
+  transform: translateY(0);
+  transition: transform 260ms cubic-bezier(0.22, 0.8, 0.24, 1), visibility 0s;
+}
+
+.history-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  touch-action: none;
+}
+
+.history-bar h2 {
+  margin: 0;
+  font-size: 26px;
+  letter-spacing: -0.02em;
+}
+
+.ghost {
+  padding: 8px 16px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0 0 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.history-list li {
+  margin: 0;
+}
+
+.screen-message {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  height: 100%;
+  padding: 24px;
+  text-align: center;
+}
+
+.screen-message h1 {
+  margin: 0;
+  font-size: clamp(30px, 9vw, 44px);
+  letter-spacing: -0.03em;
+}
+
+.message-body {
+  max-width: 30ch;
+  margin: 0;
+  color: var(--muted);
+  font-size: clamp(17px, 4.6vw, 21px);
+}
+
+.eyebrow {
+  margin: 0;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+
+.pair-body {
+  display: grid;
+  place-items: center;
+}
+
+.pair-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  max-width: 34ch;
+  text-align: center;
+}
+
+.pair-card h1 {
+  margin: 0;
+  font-size: clamp(30px, 9vw, 42px);
+  letter-spacing: -0.02em;
+}
+
+#pair-status {
+  margin: 0;
+  color: var(--muted);
+  font-size: 19px;
+}
+
+#pair-status[data-state='error'] {
+  color: var(--bad);
+  font-weight: 600;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}

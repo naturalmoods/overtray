@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="color-scheme" content="dark">
+    <meta name="theme-color" content="#0a0c10">
+    <title>Overtray</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <section id="unpaired" class="screen-message" hidden>
+      <p class="eyebrow">Overtray</p>
+      <h1 data-i18n="notPaired">Not paired</h1>
+      <p class="message-body" data-i18n="pairHint">Scan the QR code from the Overtray tray menu (Pair phone).</p>
+    </section>
+
+    <div id="app">
+      <header class="topbar">
+        <span class="brand">Overtray</span>
+        <span id="connection" class="connection" data-state="connecting">
+          <span class="connection-dot" aria-hidden="true"></span>
+          <span data-i18n="connecting">Connecting…</span>
+        </span>
+      </header>
+
+      <main id="stage" class="stage">
+        <div id="latest" class="latest" hidden></div>
+
+        <div id="empty" class="empty">
+          <span class="empty-mark" aria-hidden="true"></span>
+          <p id="empty-text" data-i18n="empty">No notifications yet</p>
+        </div>
+
+        <button id="history-open" class="history-open" type="button" aria-haspopup="dialog" hidden>
+          <span aria-hidden="true">↑</span>
+          <span data-i18n="history">History</span>
+        </button>
+      </main>
+
+      <footer class="audio">
+        <h2 class="audio-title" data-i18n="audio">Audio output</h2>
+        <div id="audio-devices" class="audio-devices"></div>
+        <p id="audio-unavailable" class="note" data-i18n="audioUnavailable" hidden></p>
+        <p id="audio-error" class="error" role="status" hidden></p>
+      </footer>
+
+    </div>
+
+    <section id="history" class="history" aria-label="History" aria-hidden="true" role="dialog" aria-modal="true">
+      <div id="history-bar" class="history-bar">
+        <h2 data-i18n="history">History</h2>
+        <button id="history-close" class="ghost" type="button" data-i18n="back">Back</button>
+      </div>
+      <ol id="history-list" class="history-list"></ol>
+    </section>
+
+    <p id="announcer" class="sr-only" aria-live="polite" aria-atomic="true"></p>
+
+    <script src="app.js" defer></script>
+  </body>
+</html>

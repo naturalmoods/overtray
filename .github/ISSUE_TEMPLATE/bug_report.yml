@@ -1,0 +1,83 @@
+name: Bug report
+description: Something does not work as expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Do not paste notification text or your ts.net hostname, they identify you.
+
+        Security vulnerabilities go through [private reporting](https://docs.github.com/en/code-security/security-advisories/guidance-on-reporting-and-writing-information-about-vulnerabilities/privately-reporting-a-security-vulnerability): on this repository's Security tab, click "Report a vulnerability". Do not open a public issue for them.
+
+        Logs from `%LOCALAPPDATA%\Packages\Overtray_*\LocalState\logs` never contain notification text.
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Start Overtray
+        2. ...
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Notifications (none arrive, wrong content, missed ones)
+        - Audio output switching
+        - Pairing, session or login
+        - Phone page (layout, reconnects, wake lock)
+        - Packaging, signing or install
+        - Other
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Overtray version
+      description: Settings > Apps > Installed apps, or the release tag you installed.
+      placeholder: 0.1.0
+    validations:
+      required: true
+
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      description: Run `winver`, or Settings > System > About.
+      placeholder: Windows 11 24H2 (OS build 26100.2033)
+    validations:
+      required: true
+
+  - type: input
+    id: phone
+    attributes:
+      label: Phone, Android and Chrome version
+      placeholder: Xiaomi Redmi Note 8, Android 11, Chrome 131
+    validations:
+      required: true
+
+  - type: input
+    id: tailscale
+    attributes:
+      label: Tailscale version on the PC and on the phone
+      placeholder: PC 1.80.2, phone 1.80.0
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant log lines
+      description: From `%LOCALAPPDATA%\Packages\Overtray_*\LocalState\logs`. Remove names, hostnames and notification text.
+      render: text

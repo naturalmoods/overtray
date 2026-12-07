@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Overtray.Core/Overtray.Core.csproj" />
+    <Project Path="src/Overtray.App/Overtray.App.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Overtray.Core.Tests/Overtray.Core.Tests.csproj" />
+  </Folder>
+</Solution>

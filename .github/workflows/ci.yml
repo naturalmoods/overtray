@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - run: dotnet test tests/Overtray.Core.Tests -c Release
+
+  app:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      # EnableWindowsTargeting is already set in Overtray.App.csproj.
+      - run: dotnet build Overtray.slnx -c Release
+
+      - run: dotnet publish src/Overtray.App -c Release -r win-x64 --self-contained -o out/app
+
+      # The version matches Directory.Build.props; the package is unsigned on purpose.
+      - shell: pwsh
+        run: ./packaging/build-msix.ps1 -AppDir out/app -Version 0.1.0.0 -Publisher "CN=Overtray Dev" -Unsigned
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: msix-unsigned
+          path: out/*.msix
+          retention-days: 7

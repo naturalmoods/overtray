@@ -1,0 +1,180 @@
+using System.Globalization;
+using System.Text.Json;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging;
+using Overtray.App.Windows;
+using Overtray.Core;
+using Overtray.Core.Events;
+using Overtray.Core.Pairing;
+
+namespace Overtray.App.Web;
+
+internal static class Endpoints
+{
+    private static readonly TimeSpan KeepAlive = TimeSpan.FromSeconds(20);
+
+    public static void Map(WebApplication app)
+    {
+        string webRoot = app.Environment.WebRootPath ?? Path.Combine(AppContext.BaseDirectory, "wwwroot");
+
+        // The two pages are public; the page itself shows the "not paired" screen after a 401.
+        app.MapGet("/", () => Results.File(Path.Combine(webRoot, "index.html"), "text/html; charset=utf-8"));
+        app.MapGet("/pair", () => Results.File(Path.Combine(webRoot, "pair.html"), "text/html; charset=utf-8"));
+
+        app.MapPost("/api/pair", PairAsync);
+        app.MapGet("/api/state", (EventQueue queue) => Results.Json(queue.GetState(), OvertrayJson.Options));
+        app.MapGet("/api/events", StreamAsync);
+        app.MapPost("/api/audio/default", SetDefaultAsync);
+        app.MapGet("/healthz", () => Results.Ok());
+    }
+
+    private static async Task<IResult> PairAsync(
+        HttpContext context,
+        PairingCodes codes,
+        SessionStore sessions,
+        ILogger<WebHost> log)
+    {
+        PairRequest? request = await ReadJsonAsync<PairRequest>(context);
+        if (request?.Code is null || !codes.TryConsume(request.Code))
+        {
+            log.LogInformation("pairing failed");
+            return Results.BadRequest();
+        }
+
+        string token = sessions.CreateSession();
+        context.Response.Cookies.Append(SessionAuth.CookieName, token, new CookieOptions
+        {
+            HttpOnly = true,
+            Secure = true,
+            SameSite = SameSiteMode.Strict,
+            Path = "/",
+            MaxAge = TimeSpan.FromDays(365),
+        });
+
+        log.LogInformation("pairing succeeded");
+        return Results.NoContent();
+    }
+
+    private static async Task<IResult> SetDefaultAsync(HttpContext context, AudioOutputService audio)
+    {
+        // Application/JSON only: the browsers send it cross-origin only after a preflight,
+        // which this server never approves. Together with SameSite=Strict that is the CSRF guard.
+        if (!context.Request.HasJsonContentType())
+            return Results.StatusCode(StatusCodes.Status415UnsupportedMediaType);
+
+        AudioRequest? request = await ReadJsonAsync<AudioRequest>(context);
+        if (string.IsNullOrEmpty(request?.DeviceId))
+            return Results.BadRequest();
+
+        return audio.SetDefault(request.DeviceId) switch
+        {
+            SetDefaultResult.Accepted => Results.Accepted(),
+            SetDefaultResult.UnknownDevice => Results.BadRequest(),
+            _ => Results.StatusCode(StatusCodes.Status503ServiceUnavailable),
+        };
+    }
+
+    private static async Task StreamAsync(HttpContext context, EventQueue queue, SseConnections connections)
+    {
+        HttpResponse response = context.Response;
+        response.ContentType = "text/event-stream";
+        response.Headers["Cache-Control"] = "no-cache";
+        response.Headers["X-Accel-Buffering"] = "no";
+
+        long? lastId = null;
+        if (context.Request.Headers.TryGetValue("Last-Event-ID", out var header))
+        {
+            // An unreadable id counts as an unknown position: reset instead of replaying.
+            lastId = long.TryParse(header.ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out long parsed)
+                ? parsed
+                : long.MaxValue;
+        }
+
+        using Subscription subscription = queue.Subscribe(lastId);
+        using SseConnections.Registration stream = connections.Register(context.RequestAborted);
+        CancellationToken stop = stream.Token;
+
+        try
+        {
+            // StartAsync commits the headers but Kestrel does not flush them; without the flush the
+            // browser's EventSource reports "open" only at the first event or keepalive.
+            await response.StartAsync(stop);
+            await response.Body.FlushAsync(stop);
+
+            if (subscription.NeedsReset)
+                await WriteAsync(response, ResetEvent(queue.InstanceId), stop);
+
+            foreach (PanelEvent replay in subscription.Replay)
+                await WriteAsync(response, EventText(replay), stop);
+
+            await PumpAsync(response, subscription, stop);
+        }
+        catch (OperationCanceledException)
+        {
+            // Request aborted, pairing revoked or the app is shutting down.
+        }
+    }
+
+    private static async Task PumpAsync(HttpResponse response, Subscription subscription, CancellationToken stop)
+    {
+        while (true)
+        {
+            // Fresh source per wait: a CancelAfter timer cannot be reused after it fired.
+            using var wait = CancellationTokenSource.CreateLinkedTokenSource(stop);
+            wait.CancelAfter(KeepAlive);
+
+            bool more;
+            try
+            {
+                more = await subscription.Events.WaitToReadAsync(wait.Token);
+            }
+            catch (OperationCanceledException) when (!stop.IsCancellationRequested)
+            {
+                await WriteAsync(response, ": keepalive\n\n", stop);
+                continue;
+            }
+
+            if (!more)
+                return;
+
+            while (subscription.Events.TryRead(out var evt))
+                await WriteAsync(response, EventText(evt), stop);
+        }
+    }
+
+    private static async Task WriteAsync(HttpResponse response, string text, CancellationToken stop)
+    {
+        await response.WriteAsync(text, stop);
+        await response.Body.FlushAsync(stop);
+    }
+
+    private static string ResetEvent(string instanceId) =>
+        $"event: {PanelEventTypes.Reset}\ndata: {{\"instanceId\":\"{instanceId}\"}}\n\n";
+
+    private static string EventText(PanelEvent evt) =>
+        $"id: {evt.Seq}\nevent: {evt.Type}\ndata: {SingleLine(evt.Data)}\n\n";
+
+    // Compact JSON has no newlines; a stray one would break the SSE framing, so play it safe.
+    private static string SingleLine(string data) => data.Replace("\r\n", "\n").Replace("\n", "\ndata: ");
+
+    private static async Task<T?> ReadJsonAsync<T>(HttpContext context)
+        where T : class
+    {
+        if (!context.Request.HasJsonContentType())
+            return null;
+
+        try
+        {
+            return await context.Request.ReadFromJsonAsync<T>();
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+}
+
+internal sealed record PairRequest(string? Code);
+
+internal sealed record AudioRequest(string? DeviceId);

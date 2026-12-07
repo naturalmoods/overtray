@@ -1,0 +1,520 @@
+# Overtray – Architecture
+
+> Your Windows tray, extended over to an old Android phone: notifications and an audio-output switcher, in the phone's browser.
+
+## 1. Goals and scope
+
+### MVP
+
+- **Every new notification** that reaches the Windows notification center shows up on the phone, with no per-app filtering: source app, time, text.
+- **History:** swipe up to see the last 5 notifications, newest first.
+- **Audio-output switcher:** the phone shows the PC's active output device and switches between devices (speakers, headphones, HDMI) with one tap.
+- Banners and sounds can be turned off per app on the PC, so notifications only "pop up" on the phone.
+
+### Out of scope for the MVP
+
+- Replying to or acting on notifications from the phone.
+- A native Android app, lock-screen notifications.
+- Multiple PCs or multiple phones.
+- Access from outside the user's Tailscale network.
+
+## 2. Decisions
+
+| Topic | Decision | Reason |
+|---|---|---|
+| Language, runtime | C#, .NET 10 | Microsoft's notification-listener samples are C#, MSIX tooling is .NET-centric, and the code reused from PhoneBox is C#. |
+| Windows UI | WinForms tray icon (`NotifyIcon`) | Smallest possible tray app. The access request needs a UI thread, which WinForms provides. |
+| Web server | Embedded ASP.NET Core (Kestrel), bound to `127.0.0.1` only | Runs in the same process as the tray app. |
+| Phone | A single HTML/CSS/JS page, no framework, no build step | No native Android app. |
+| Real-time updates | Server-Sent Events (SSE) with sequence-numbered events | One-way stream, the browser reconnects on its own. |
+| HTTPS and network | `tailscale serve` with a ts.net certificate | Real HTTPS without certificate management. Not reachable from outside the tailnet. |
+| Packaging | MSIX (`makeappx`, `signtool`) | The notification-listener API requires package identity. |
+| Reused code | PhoneBox (MIT): audio-output switching, event-queue pattern, data-handling principle | See section 11. |
+| Fallback HTTPS path | Own subdomain pointing to the PC's LAN IP, Let's Encrypt via DNS-01 | If running the Tailscale VPN on the phone is a problem. |
+| Repository language | English everywhere (code, comments, docs, issues), README in English and Hungarian | Open-source project. |
+| License | MIT | Compatible with PhoneBox, NAudio and QRCoder (all MIT). |
+
+## 3. Architecture
+
+```
+┌──────────────────────── Windows 11 PC ────────────────────────┐
+│                                                                │
+│  Windows notification center         Windows Core Audio        │
+│        │ GetNotificationsAsync            │ MMDevice API        │
+│        ▼ (polled every second)            ▼ + IPolicyConfig     │
+│  ┌─────────────────────┐        ┌──────────────────────┐       │
+│  │ NotificationWatcher │        │ AudioOutputService   │       │
+│  └─────────┬───────────┘        └──────────┬───────────┘       │
+│            ▼                               ▼                   │
+│        ┌──────────────────────────────────────┐                │
+│        │ EventQueue (sequence-numbered, RAM)  │                │
+│        └──────────────────┬───────────────────┘                │
+│                           ▼                                    │
+│  ┌───────────────┐   ┌─────────────────────────────┐           │
+│  │ TrayController│──▶│ WebHost (Kestrel 127.0.0.1) │           │
+│  │ QR, test,     │   │ /api/state  /api/events     │           │
+│  │ status        │   │ /api/audio  /api/pair       │           │
+│  └───────────────┘   └──────────────┬──────────────┘           │
+│                                     │ http://127.0.0.1:47800   │
+│                      ┌──────────────┴──────────────┐           │
+│                      │ tailscale serve (HTTPS 443) │           │
+│                      └──────────────┬──────────────┘           │
+└─────────────────────────────────────┼──────────────────────────┘
+                                      │ WireGuard (tailnet)
+                     https://<pc-name>.<tailnet>.ts.net
+                                      │
+┌─────────────────────────────────────┼──────────────────────────┐
+│ Android phone on a charger          ▼                          │
+│   Tailscale app (VPN)  →  Chrome: index.html                   │
+│   EventSource /api/events, Wake Lock, cards, history,          │
+│   audio-output buttons                                         │
+└────────────────────────────────────────────────────────────────┘
+```
+
+## 4. Components
+
+### 4.1 Windows side (`Overtray.App`)
+
+**NotificationWatcher**
+- On startup, `UserNotificationListener.Current.GetAccessStatus()`. Without access, a tray-menu item calls `RequestAccessAsync()` on the UI thread.
+- On startup it records the IDs of the notifications already present (baseline) and never forwards those.
+- Every second it calls `GetNotificationsAsync(NotificationKinds.Toast)`. A new ID becomes an event:
+  - source: `AppInfo.DisplayInfo.DisplayName`
+  - time: `CreationTime`
+  - text: `Notification.Visual.GetBinding(KnownNotificationBindings.ToastGeneric).GetTextElements()`, lines kept in their original order
+- De-duplication by ID and content hash. Same ID with changed content becomes a `notification-update` event.
+- Per-app burst limit (PhoneBox pattern): at most 10 items per 10 seconds, the rest summarized.
+- Polling instead of the `NotificationChanged` event, which is unreliable in desktop apps. Probe 1 measures this.
+
+**AudioOutputService** (based on PhoneBox `ControlDeck.Native.cs`)
+- Active output devices and the default output: NAudio `MMDeviceEnumerator`.
+- Switching: `IPolicyConfig.SetDefaultEndpoint(id, role)` for all three roles (console, multimedia, communications), then read back to confirm.
+- Change detection: `IMMNotificationClient` (`OnDefaultDeviceChanged`, device added or removed) emits an `audio` event.
+- Risk: `IPolicyConfig` is an undocumented interface.
+
+**EventQueue** (`Overtray.Core`)
+- Monotonic sequence number (`seq`), at most 200 events, nothing older than 60 seconds is replayed on reconnect.
+- Keeps the last 5 notifications (history) and the current audio state separately. `/api/state` serves these.
+- `instanceId`: generated at process start. If the phone sees a different one than before, it fetches the full state without re-flashing old cards.
+
+**Pairing / SessionStore** (`Overtray.Core`)
+- The "Pair phone" tray item shows a QR code (QRCoder): `https://<pc>.ts.net/pair#<code>`. The code is 6 random bytes, valid for 2 minutes, single use.
+- Successful pairing sets a session cookie: `HttpOnly`, `Secure`, `SameSite=Strict`, 1 year. A cookie because `EventSource` cannot send custom headers.
+- Session **hashes** are stored DPAPI-protected in the package's `LocalState` folder, so a PC restart does not require re-pairing. Notifications never touch the disk.
+- Tray menu: revoke the paired phone. Revocation also closes the live SSE connection.
+
+**WebHost**
+- Kestrel listens on `127.0.0.1:47800` only.
+- **No "localhost is trusted" shortcut.** Because of `tailscale serve`, every request arrives from localhost, so every endpoint checks the session (except `/pair`).
+- Static files from `wwwroot`.
+
+**TrayController**
+- Menu: connection status (access granted, paired phone online), Pair phone, Send test notification, Revoke pairing, Quit.
+- Single instance (mutex). Starts at sign-in through an MSIX `StartupTask`.
+
+**Logging**
+- File log in `LocalState\logs`, kept for 7 days. Counts, states and error codes only. Never notification text.
+
+### 4.2 Phone side (`wwwroot`)
+
+- `index.html`, `app.js`, `style.css`, no framework, dark theme, large type.
+- On load `GET /api/state`, then `EventSource('/api/events')`. On reconnect the browser sends `Last-Event-ID` automatically.
+- New notification: large card (app, time, text), short highlight, optional vibration (`navigator.vibrate`).
+- Swipe up: history list, last 5, newest first.
+- Audio output: a row of device buttons, the active one highlighted. A tap sends `POST /api/audio/default`. The highlight only moves when the confirming `audio` event arrives.
+- Connection indicator: "live" or "disconnected", clearly different from "no new notifications".
+- Keep awake: `navigator.wakeLock.request('screen')`, re-requested on `visibilitychange`. Fallback: Android developer option "Stay awake while charging".
+- UI language: English by default, Hungarian via `navigator.language`. Strings in one small dictionary in `app.js`.
+
+## 5. API
+
+Every endpoint requires the session cookie, except `/pair`, `POST /api/pair` and `/healthz`.
+
+| Method, path | Description |
+|---|---|
+| `GET /` | `index.html` |
+| `GET /pair` | Pairing page, posts the `#code` fragment to `POST /api/pair` |
+| `POST /api/pair` | `{"code":"..."}` → sets the cookie, `204` |
+| `GET /api/state` | Full state |
+| `GET /api/events` | SSE stream |
+| `POST /api/audio/default` | `{"deviceId":"..."}` → `202`, the result arrives as an `audio` event |
+| `GET /healthz` | `200`, no body (tray and Tailscale checks) |
+
+`GET /api/state` response:
+
+```json
+{
+  "instanceId": "b1f3…",
+  "seq": 1042,
+  "notifications": [
+    { "id": 381, "app": "Outlook", "time": "2026-12-05T19:41:03Z", "lines": ["Anna Smith", "Tomorrow's meeting"] }
+  ],
+  "audio": {
+    "defaultId": "{0.0.0.00000000}.{…}",
+    "devices": [ { "id": "{0.0.0.00000000}.{…}", "name": "Speakers (Realtek)" } ]
+  }
+}
+```
+
+SSE events:
+
+```
+id: 1043
+event: notification
+data: {"id":382,"app":"Teams","time":"…","lines":["…"]}
+
+id: 1044
+event: audio
+data: {"defaultId":"…","devices":[…]}
+
+event: reset
+data: {"instanceId":"…"}
+```
+
+Event types: `notification`, `notification-update`, `audio`, `reset`, plus a `: keepalive` comment line every 20 seconds.
+
+## 6. Security and data handling
+
+- **Network:** Kestrel listens on loopback only. The only way in is `tailscale serve`, so only devices on the tailnet. `tailscale funnel` must never be used.
+- **Authentication:** single-use QR pairing, then a revocable session cookie. Optional second layer: check the `Tailscale-User-Login` header that `tailscale serve` adds.
+- **Data:** notifications live only in the PC's memory, the last 5 in the phone's DOM. The phone stores nothing in `localStorage`.
+- **CT logs:** the ts.net certificate puts the PC's Tailscale name into public Certificate Transparency logs. Document this for users and recommend a non-descriptive machine name.
+- **Signing keys:** private keys live only in GitHub secrets and on the maintainer's machine.
+- `SECURITY.md` describes private vulnerability reporting (GitHub Security Advisories).
+
+## 7. Repository layout
+
+```
+overtray/
+├─ .github/
+│  ├─ workflows/
+│  │  ├─ ci.yml                  # every push and PR: tests, build, unsigned MSIX
+│  │  └─ release.yml             # v* tag: signed MSIX, GitHub Release
+│  ├─ ISSUE_TEMPLATE/
+│  │  ├─ bug_report.yml
+│  │  └─ feature_request.yml
+│  ├─ PULL_REQUEST_TEMPLATE.md
+│  └─ dependabot.yml             # NuGet and GitHub Actions updates
+├─ docs/
+│  ├─ ARCHITECTURE.md            # this file
+│  ├─ SETUP.md                   # Tailscale, certificate trust, phone settings
+│  ├─ PROBES.md                  # results of the feasibility probes (steps 1–2)
+│  └─ images/                    # screenshots for the READMEs
+├─ src/
+│  ├─ Overtray.Core/            # platform-independent, builds and tests on Linux
+│  │  ├─ Events/
+│  │  │  ├─ EventQueue.cs
+│  │  │  └─ PanelEvent.cs
+│  │  ├─ Notifications/
+│  │  │  ├─ NotificationItem.cs
+│  │  │  ├─ NotificationDedup.cs
+│  │  │  └─ BurstLimiter.cs
+│  │  ├─ Pairing/
+│  │  │  ├─ PairingCodes.cs
+│  │  │  └─ SessionStore.cs      # hashed sessions behind a storage interface
+│  │  └─ Overtray.Core.csproj   # net10.0
+│  └─ Overtray.App/             # Windows-only, net10.0-windows10.0.19041.0
+│     ├─ Windows/
+│     │  ├─ NotificationWatcher.cs
+│     │  ├─ AudioOutputService.cs   # adapted from PhoneBox, MIT header kept
+│     │  ├─ PolicyConfig.cs         # IPolicyConfig COM declaration
+│     │  └─ DpapiSessionFile.cs
+│     ├─ Web/
+│     │  ├─ WebHost.cs
+│     │  ├─ Endpoints.cs
+│     │  └─ SessionAuth.cs
+│     ├─ Tray/
+│     │  ├─ TrayController.cs
+│     │  └─ PairingQrForm.cs
+│     ├─ wwwroot/
+│     │  ├─ index.html
+│     │  ├─ pair.html
+│     │  ├─ app.js
+│     │  └─ style.css
+│     ├─ Program.cs
+│     └─ Overtray.App.csproj
+├─ tests/
+│  └─ Overtray.Core.Tests/      # xUnit
+├─ packaging/
+│  ├─ AppxManifest.xml           # template with {Version} and {Publisher} placeholders
+│  ├─ Assets/                    # StoreLogo, Square44x44, Square150x150 PNGs
+│  └─ build-msix.ps1             # staging, makeappx pack, signtool sign
+├─ scripts/
+│  ├─ new-dev-cert.ps1           # create a self-signed signing cert, export PFX and CER
+│  ├─ install-dev-cert.ps1       # import the CER into LocalMachine\TrustedPeople
+│  └─ tailscale-serve.ps1        # configure tailscale serve for port 47800
+├─ Directory.Build.props         # shared: Nullable, TreatWarningsAsErrors, version
+├─ global.json                   # pinned .NET SDK
+├─ Overtray.slnx
+├─ .editorconfig
+├─ CHANGELOG.md
+├─ CONTRIBUTING.md
+├─ SECURITY.md
+├─ THIRD-PARTY-NOTICES.md        # PhoneBox, NAudio, QRCoder licenses
+├─ LICENSE                       # MIT
+├─ README.md                     # English, links to README.hu.md
+└─ README.hu.md                  # Hungarian, links back to README.md
+```
+
+Why `Core` and `App` are split: most of the logic (event queue, de-duplication, pairing) can be developed and tested without Windows, on a Linux dev machine and a Linux CI runner. `App` is only the thin Windows layer.
+
+### `AppxManifest.xml` essentials
+
+```xml
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
+  xmlns:uap5="http://schemas.microsoft.com/appx/manifest/uap/windows10/5"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  IgnorableNamespaces="uap uap3 uap5 rescap">
+
+  <Identity Name="Overtray" Publisher="{Publisher}" Version="{Version}" ProcessorArchitecture="x64" />
+  <Properties>
+    <DisplayName>Overtray</DisplayName>
+    <PublisherDisplayName>Overtray contributors</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+  </Properties>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+  <Resources>
+    <Resource Language="en-us" />
+    <Resource Language="hu-hu" />
+  </Resources>
+
+  <Applications>
+    <Application Id="App" Executable="Overtray.App.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="Overtray" Description="Windows notifications on your old phone"
+        BackgroundColor="transparent" Square150x150Logo="Assets\Square150x150Logo.png"
+        Square44x44Logo="Assets\Square44x44Logo.png" />
+      <Extensions>
+        <uap5:Extension Category="windows.startupTask">
+          <uap5:StartupTask TaskId="OvertrayStartup" Enabled="true" DisplayName="Overtray" />
+        </uap5:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+    <uap3:Capability Name="userNotificationListener" />
+  </Capabilities>
+</Package>
+```
+
+`Publisher` must match the signing certificate's subject exactly (for example `CN=Overtray Dev`).
+
+## 8. Development environment
+
+| Task | Where |
+|---|---|
+| `Overtray.Core` development and tests | Linux dev machine, `dotnet test` |
+| `Overtray.App` compile check | On Linux with `-p:EnableWindowsTargeting=true`, expected to compile (to be verified), cannot run |
+| Running, notification and audio probes | Windows 11 PC |
+| Phone page | Chrome on the Android phone, desktop Chrome on the ts.net address during development |
+
+First-time setup on the Windows PC:
+
+1. `scripts/new-dev-cert.ps1` → `overtray-dev.pfx` and `overtray-dev.cer`.
+2. `scripts/install-dev-cert.ps1` (as admin) → imports the CER into `LocalMachine\TrustedPeople`.
+3. Tailscale admin console: DNS → enable HTTPS Certificates.
+4. `scripts/tailscale-serve.ps1`, essentially `tailscale serve --bg http://127.0.0.1:47800` (verify the exact syntax with `tailscale serve --help` for the installed version).
+5. Phone: install the Tailscale app and sign in to the same tailnet.
+
+Fast dev loop without full packaging: `dotnet run` is not enough because the notification listener needs package identity. Use `packaging/build-msix.ps1 -Dev` (signed with the local PFX), then `Add-AppxPackage`. If that turns out to be slow, switch to "packaging with external location" (sparse package), which gives the plain `bin` folder a package identity.
+
+## 9. CI/CD
+
+### 9.1 Overview
+
+```
+push / PR ──▶ ci.yml
+              ├─ core   (ubuntu-latest):  restore → build → test
+              └─ app    (windows-latest): build → publish → unsigned MSIX → artifact
+
+tag v1.2.3 ──▶ release.yml (windows-latest)
+              ├─ version from tag: 1.2.3.0
+              ├─ test, publish
+              ├─ MSIX packaging, signing (PFX from secret), timestamp
+              └─ GitHub Release: .msix + .cer (public part) + SHA256SUMS
+```
+
+### 9.2 `ci.yml`
+
+```yaml
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - run: dotnet test tests/Overtray.Core.Tests -c Release
+
+  app:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - run: dotnet build Overtray.slnx -c Release
+      - run: dotnet publish src/Overtray.App -c Release -r win-x64 --self-contained -o out/app
+      - shell: pwsh
+        run: ./packaging/build-msix.ps1 -AppDir out/app -Version 0.0.0.0 -Publisher "CN=Overtray Dev" -Unsigned
+      - uses: actions/upload-artifact@v4
+        with:
+          name: msix-unsigned
+          path: out/*.msix
+          retention-days: 7
+```
+
+The unsigned MSIX cannot be installed, but it proves that the manifest and the package are valid.
+
+### 9.3 `release.yml`
+
+```yaml
+name: Release
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Version
+        shell: pwsh
+        run: |
+          $v = "${{ github.ref_name }}".TrimStart('v') + '.0'
+          "MSIX_VERSION=$v" >> $env:GITHUB_ENV
+
+      - run: dotnet test tests/Overtray.Core.Tests -c Release
+      - run: dotnet publish src/Overtray.App -c Release -r win-x64 --self-contained -p:Version=${{ github.ref_name }} -o out/app
+
+      - name: Certificate
+        shell: pwsh
+        env:
+          PFX_B64: ${{ secrets.SIGNING_PFX_BASE64 }}
+        run: '[IO.File]::WriteAllBytes("$env:RUNNER_TEMP\sign.pfx", [Convert]::FromBase64String($env:PFX_B64))'
+
+      - name: Package and sign MSIX
+        shell: pwsh
+        env:
+          PFX_PASSWORD: ${{ secrets.SIGNING_PFX_PASSWORD }}
+        run: >
+          ./packaging/build-msix.ps1 -AppDir out/app -Version $env:MSIX_VERSION
+          -Publisher "${{ vars.MSIX_PUBLISHER }}"
+          -PfxPath "$env:RUNNER_TEMP\sign.pfx" -PfxPassword $env:PFX_PASSWORD
+
+      - name: Checksums
+        shell: pwsh
+        run: Get-FileHash out/*.msix, packaging/overtray.cer -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  $(Split-Path $_.Path -Leaf)" } | Set-Content out/SHA256SUMS
+
+      - name: GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create ${{ github.ref_name }} out/*.msix packaging/overtray.cer out/SHA256SUMS --generate-notes
+
+      - name: Clean up
+        if: always()
+        shell: pwsh
+        run: Remove-Item "$env:RUNNER_TEMP\sign.pfx" -ErrorAction SilentlyContinue
+```
+
+Later: an `arm64` build as a matrix entry (`-r win-arm64`, `ProcessorArchitecture="arm64"`), and build-provenance attestation (`actions/attest-build-provenance`).
+
+### 9.4 `build-msix.ps1` steps
+
+1. Locate the newest Windows SDK `makeappx.exe` and `signtool.exe` under `C:\Program Files (x86)\Windows Kits\10\bin\<version>\x64\`.
+2. Copy the `publish` output, the `Assets` folder and the manifest into a staging folder, replacing the `{Version}` and `{Publisher}` placeholders.
+3. `makeappx pack /d <staging> /p out\Overtray_<version>_x64.msix /o`
+4. Unless `-Unsigned`: `signtool sign /fd SHA256 /f <pfx> /p <password> /tr http://timestamp.digicert.com /td SHA256 <msix>`
+
+### 9.5 Secrets and variables
+
+| Name | Kind | Content |
+|---|---|---|
+| `SIGNING_PFX_BASE64` | secret | The signing PFX, base64-encoded |
+| `SIGNING_PFX_PASSWORD` | secret | PFX password |
+| `MSIX_PUBLISHER` | variable | Certificate subject, e.g. `CN=Overtray Dev` |
+
+The `.cer` (public key only) can live in the repo under `packaging/`.
+
+### 9.6 Versioning
+
+- SemVer tags: `v1.2.3` → MSIX version `1.2.3.0` (MSIX needs four parts, the fourth is always 0).
+- MSIX only upgrades to a higher version, no release without a tag.
+- `CHANGELOG.md` in Keep a Changelog format, GitHub Release notes generated on top.
+
+### 9.7 Signing for public releases
+
+A self-signed certificate is fine for the maintainer, but every user would have to import the `.cer` into `TrustedPeople` before installing. Options for public releases, to be decided before 1.0:
+
+| Option | Cost | Notes |
+|---|---|---|
+| Self-signed + `.cer` in the release | free | Friction for users, SmartScreen warnings. Acceptable for 0.x. |
+| [SignPath Foundation](https://signpath.org/) | free for OSS | Application and approval required. PhoneBox uses it. Signing runs in CI with manual approval. |
+| Microsoft Store | check current terms | Store signs the package and handles updates. `runFullTrust` needs a justification at submission. |
+| Commercial / cloud code signing | paid | Eligibility and price to be checked. |
+
+### 9.8 Installation and updates
+
+- **First install (0.x):** import the `.cer` into `LocalMachine\TrustedPeople` once, then double-click the `.msix` or run `Add-AppxPackage Overtray_1.2.3.0_x64.msix`.
+- **Updates in the MVP:** download and install the new `.msix`, settings in `LocalState` are kept.
+- **Later, automatic updates:** the release workflow uploads the `.msix` and an `.appinstaller` file to static HTTPS hosting (for example an R2 bucket behind a custom domain). App Installer checks on launch (`OnLaunch`, `HoursBetweenUpdateChecks="24"`). Not needed if the Store route is chosen.
+
+### 9.9 Quality gates
+
+- `TreatWarningsAsErrors` and `Nullable` in `Directory.Build.props`, `.editorconfig` enforced in the build.
+- `main` branch protection: `core` and `app` jobs must pass.
+- Dependabot weekly: NuGet packages and GitHub Actions versions (also bumps the action major versions shown above).
+- Later: a Playwright smoke test for the phone page against a fake event source.
+
+## 10. Risks and open questions
+
+| Risk | Mitigation |
+|---|---|
+| Notifications that disappear between two polls are missed | Probe 1 measures it. If common, poll faster or try the `NotificationChanged` event. |
+| Some apps' notifications never reach the notification center | Probe 1, with at least 3 sources (two apps, one Windows component). |
+| `IPolicyConfig` breaks in a Windows update | The audio card shows "unavailable", notifications keep working. |
+| The Tailscale VPN drains or gets killed on the phone | The phone is on a charger. The one-hour test covers it. Fallback: own subdomain with Let's Encrypt. |
+| Vendor power management (e.g. MIUI) kills the browser | Disable battery optimization for Chrome and Tailscale, document it in `SETUP.md`. The one-hour test covers it. |
+| Self-contained package size, roughly 100 MB (estimate) | Acceptable for the MVP. Trimming is not supported with WinForms. |
+| Tailscale becomes a hard requirement for users | Document it clearly in the README. The fallback HTTPS path can become an option later. |
+
+## 11. Third-party code
+
+| Source | License | Used for |
+|---|---|---|
+| [PhoneBox](https://github.com/ersinkoc/phonebox) – `ControlDeck.Native.cs` | MIT | Audio device list and `IPolicyConfig` switching. The adapted file keeps PhoneBox's copyright line and license in its header. |
+| PhoneBox – `PushStore.cs`, `NotificationBridge.cs` | MIT | Pattern only (sequence-numbered event queue, 60-second replay limit, no notification text in logs), code rewritten. |
+| NAudio | MIT | Core Audio access |
+| QRCoder | MIT | Pairing QR code |
+
+[Homedroid](https://github.com/sudiptacmd/homedroid) was reviewed and is not used (different purpose, GPL-3.0).
+
+## 12. Implementation order
+
+1. **Notification-source probe:** minimal MSIX app that lists notifications in a window, compared against the Win+N panel. Results go to `docs/PROBES.md`.
+2. **Audio-output probe:** the adapted code in a console app, switching while audio plays.
+3. **Core:** `EventQueue`, `NotificationDedup`, `BurstLimiter`, `PairingCodes`, `SessionStore` with tests.
+4. **App:** WebHost, SSE, phone page, tray menu, pairing.
+5. **CI/CD:** `ci.yml` from step 1, `release.yml` with the first installable build.
+6. **Acceptance tests** as listed on the Notion page, then `README.md` and `README.hu.md` with screenshots.

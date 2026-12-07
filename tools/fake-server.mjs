@@ -1,0 +1,242 @@
+#!/usr/bin/env node
+// Dev-only fake of the Overtray web API. Serves src/Overtray.App/wwwroot.
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { randomBytes } from 'node:crypto';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'Overtray.App', 'wwwroot');
+const PORT = Number(process.argv[2] ?? 47801);
+const HOST = process.env.HOST ?? '127.0.0.1';
+const CSP = "default-src 'self'";
+const COOKIE = 'overtray_session';
+
+const STATIC = new Map([
+  ['/', ['index.html', 'text/html; charset=utf-8']],
+  ['/index.html', ['index.html', 'text/html; charset=utf-8']],
+  ['/pair', ['pair.html', 'text/html; charset=utf-8']],
+  ['/pair.html', ['pair.html', 'text/html; charset=utf-8']],
+  ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
+  ['/pair.js', ['pair.js', 'text/javascript; charset=utf-8']],
+  ['/style.css', ['style.css', 'text/css; charset=utf-8']],
+]);
+
+let instanceId = randomBytes(16).toString('hex');
+let seq = 0;
+let nextNotificationId = 1;
+let notifications = [];
+let audioAvailable = true;
+const devices = [
+  { id: 'speakers', name: 'Speakers (Realtek)' },
+  { id: 'headphones', name: 'Headphones (WH-1000XM4)' },
+  { id: 'hdmi', name: 'HDMI (Dell U2720Q)' },
+];
+let defaultId = devices[0].id;
+let buffer = [];
+const clients = new Set();
+let sessionToken = randomBytes(16).toString('hex');
+let sessionActive = true;
+let downUntil = 0;
+
+const audioState = () => audioAvailable
+  ? { available: true, defaultId, devices }
+  : { available: false, defaultId: null, devices: [] };
+
+function send(res, status, body = '', type = 'text/plain; charset=utf-8', extra = {}) {
+  res.writeHead(status, {
+    'Content-Type': type,
+    'Content-Security-Policy': CSP,
+    'Cache-Control': 'no-store',
+    ...extra,
+  });
+  res.end(body);
+}
+
+function sendJson(res, status, value) {
+  send(res, status, JSON.stringify(value), 'application/json; charset=utf-8');
+}
+
+function formatEvent(event) {
+  return `id: ${event.seq}\nevent: ${event.type}\ndata: ${JSON.stringify(event.data)}\n\n`;
+}
+
+function publish(type, data) {
+  seq += 1;
+  const event = { seq, type, data };
+  buffer.push(event);
+  if (buffer.length > 200) buffer.shift();
+  for (const client of clients) client.write(formatEvent(event));
+  return event;
+}
+
+function readJson(req) {
+  return (async () => {
+    let body = '';
+    for await (const chunk of req) body += chunk;
+    try {
+      return body ? JSON.parse(body) : {};
+    } catch {
+      return {};
+    }
+  })();
+}
+
+function authed(req) {
+  if (!sessionActive) return false;
+  return (req.headers.cookie ?? '').split(';').some((part) => {
+    const [name, value] = part.trim().split('=');
+    return name === COOKIE && Boolean(value);
+  });
+}
+
+function closeStreams() {
+  for (const client of clients) {
+    if (!client.destroyed) client.destroy();
+  }
+  clients.clear();
+}
+
+function streamEvents(req, res) {
+  res.writeHead(200, {
+    'Content-Type': 'text/event-stream',
+    'Cache-Control': 'no-cache, no-transform',
+    Connection: 'keep-alive',
+    'Content-Security-Policy': CSP,
+  });
+  res.write('retry: 2000\n\n');
+
+  const lastHeader = req.headers['last-event-id'];
+  if (lastHeader !== undefined) {
+    const last = Number(lastHeader);
+    if (Number.isFinite(last)) {
+      if (last > seq) {
+        res.write(`event: reset\ndata: ${JSON.stringify({ instanceId })}\n\n`);
+      } else {
+        for (const event of buffer) {
+          if (event.seq > last) res.write(formatEvent(event));
+        }
+      }
+    }
+  }
+
+  clients.add(res);
+  const keepalive = setInterval(() => res.write(': keepalive\n\n'), 20000);
+  req.on('close', () => {
+    clearInterval(keepalive);
+    clients.delete(res);
+  });
+}
+
+async function route(req, res) {
+  const url = new URL(req.url, 'http://localhost');
+  const path = url.pathname;
+
+  if (path === '/healthz') return send(res, 200);
+  if (path === '/favicon.ico') return send(res, 204);
+
+  if ((path === '/api/state' || path === '/api/events') && Date.now() < downUntil) {
+    return send(res, 502, 'bad gateway');
+  }
+
+  if (path.startsWith('/api/') && path !== '/api/pair' && !authed(req)) {
+    return send(res, 401, 'unauthorized');
+  }
+
+  if (req.method === 'GET' && path === '/api/state') {
+    return sendJson(res, 200, { instanceId, seq, notifications, audio: audioState() });
+  }
+
+  if (req.method === 'GET' && path === '/api/events') {
+    return streamEvents(req, res);
+  }
+
+  if (req.method === 'POST' && path === '/api/pair') {
+    const body = await readJson(req);
+    if (body.code !== 'testcode') return send(res, 400, 'bad code');
+    sessionToken = randomBytes(16).toString('hex');
+    sessionActive = true;
+    return send(res, 204, '', undefined, {
+      'Set-Cookie': `${COOKIE}=${sessionToken}; HttpOnly; Path=/; SameSite=Strict; Max-Age=31536000`,
+    });
+  }
+
+  if (req.method === 'POST' && path === '/api/audio/default') {
+    const body = await readJson(req);
+    if (!audioAvailable) return send(res, 409, 'audio unavailable');
+    if (!devices.some((device) => device.id === body.deviceId)) return send(res, 400, 'unknown device');
+    const deviceId = body.deviceId;
+    setTimeout(() => {
+      defaultId = deviceId;
+      publish('audio', audioState());
+    }, 300);
+    return send(res, 202);
+  }
+
+  if (req.method === 'POST' && path === '/dev/notify') {
+    const body = await readJson(req);
+    const notification = {
+      id: nextNotificationId++,
+      app: typeof body.app === 'string' && body.app ? body.app : 'Test app',
+      time: new Date().toISOString(),
+      lines: Array.isArray(body.lines) ? body.lines.map(String) : ['Hello from Overtray', 'This is a test notification.'],
+    };
+    notifications = [notification, ...notifications].slice(0, 5);
+    publish('notification', notification);
+    return sendJson(res, 202, notification);
+  }
+
+  if (req.method === 'POST' && path === '/dev/reset') {
+    instanceId = randomBytes(16).toString('hex');
+    seq = 0;
+    buffer = [];
+    notifications = [];
+    const message = `event: reset\ndata: ${JSON.stringify({ instanceId })}\n\n`;
+    for (const client of clients) client.write(message);
+    return sendJson(res, 200, { instanceId });
+  }
+
+  if (req.method === 'POST' && path === '/dev/audio-unavailable') {
+    audioAvailable = !audioAvailable;
+    defaultId = audioAvailable ? devices[0].id : null;
+    publish('audio', audioState());
+    return sendJson(res, 200, audioState());
+  }
+
+  if (req.method === 'POST' && path === '/dev/down') {
+    const requested = Number(url.searchParams.get('seconds') ?? 10);
+    const seconds = Number.isFinite(requested) ? Math.min(Math.max(requested, 0), 600) : 10;
+    downUntil = Date.now() + seconds * 1000;
+    closeStreams();
+    return sendJson(res, 200, { downForSeconds: seconds });
+  }
+
+  if (req.method === 'POST' && path === '/dev/revoke') {
+    sessionActive = false;
+    closeStreams();
+    return sendJson(res, 200, { paired: false });
+  }
+
+  const file = STATIC.get(path);
+  if (req.method === 'GET' && file) {
+    try {
+      return send(res, 200, await readFile(join(ROOT, file[0])), file[1]);
+    } catch {
+      return send(res, 404, 'not found');
+    }
+  }
+
+  return send(res, 404, 'not found');
+}
+
+const server = createServer((req, res) => {
+  route(req, res).catch(() => {
+    if (!res.headersSent) send(res, 500, 'server error');
+    else res.end();
+  });
+});
+
+server.listen(PORT, HOST, () => {
+  console.log(`Overtray fake server: http://${HOST}:${PORT}/`);
+  console.log('Pair with code "testcode": /pair#testcode');
+});

@@ -1,0 +1,8 @@
+bin/
+obj/
+out/
+*.user
+.vs/
+*.pfx
+TestResults/
+/overtray-dev.cer
