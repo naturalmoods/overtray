@@ -12,6 +12,10 @@ const STRINGS = {
     audio: 'Audio output',
     audioUnavailable: 'Audio switching unavailable',
     audioError: 'Could not switch audio output.',
+    volume: 'Volume',
+    volumeError: 'Could not change the volume.',
+    mute: 'Mute',
+    unmute: 'Unmute',
     notPaired: 'Not paired',
     pairHint: 'Scan the QR code from the Overtray tray menu (Pair phone).',
     now: 'now',
@@ -30,6 +34,10 @@ const STRINGS = {
     audio: 'Hangkimenet',
     audioUnavailable: 'Hangkimenet-váltás nem elérhető',
     audioError: 'Nem sikerült átváltani a hangkimenetet.',
+    volume: 'Hangerő',
+    volumeError: 'Nem sikerült a hangerőt módosítani.',
+    mute: 'Némítás',
+    unmute: 'Feloldás',
     notPaired: 'Nincs párosítva',
     pairHint: 'Olvasd be a QR-kódot az Overtray tálcamenüjéből (Pair phone).',
     now: 'most',
@@ -56,13 +64,17 @@ const historyPanel = document.getElementById('history');
 const historyBar = document.getElementById('history-bar');
 const historyClose = document.getElementById('history-close');
 const historyList = document.getElementById('history-list');
-const audioRow = document.getElementById('audio-devices');
+const audioControls = document.getElementById('audio-controls');
+const deviceSelect = document.getElementById('audio-device');
+const muteButton = document.getElementById('audio-mute');
+const volumeSlider = document.getElementById('audio-volume');
+const volumeValue = document.getElementById('audio-volume-value');
 const audioUnavailable = document.getElementById('audio-unavailable');
 const audioError = document.getElementById('audio-error');
 const announcer = document.getElementById('announcer');
 
 let notifications = [];
-let audio = { available: false, defaultId: null, devices: [] };
+let audio = { available: false, defaultId: null, devices: [], volume: 0, muted: false };
 let instanceId = null;
 let live = false;
 let stopped = false;
@@ -73,8 +85,11 @@ let refreshing = false;
 let refreshAgain = false;
 let pendingAudioId = null;
 let audioSignature = '';
-const audioButtons = new Map();
 let audioErrorTimer = 0;
+// Slider value waiting to be sent; null when nothing is queued.
+let queuedVolume = null;
+let volumeSending = false;
+let volumeHeld = false;
 
 function applyI18n() {
   document.documentElement.lang = lang;
@@ -82,6 +97,7 @@ function applyI18n() {
     element.textContent = t(element.dataset.i18n);
   }
   historyPanel.setAttribute('aria-label', t('history'));
+  volumeSlider.setAttribute('aria-label', t('volume'));
 }
 
 function parseJson(data) {
@@ -93,11 +109,14 @@ function parseJson(data) {
 }
 
 function normalizeAudio(value) {
-  if (!value || typeof value !== 'object') return { available: false, defaultId: null, devices: [] };
+  if (!value || typeof value !== 'object') return { available: false, defaultId: null, devices: [], volume: 0, muted: false };
+  const volume = Number(value.volume);
   return {
     available: Boolean(value.available),
     defaultId: value.defaultId ?? null,
     devices: Array.isArray(value.devices) ? value.devices : [],
+    volume: Number.isFinite(volume) ? Math.min(1, Math.max(0, volume)) : 0,
+    muted: Boolean(value.muted),
   };
 }
 
@@ -210,11 +229,10 @@ function closeHistory(refocus = true) {
 
 function renderAudio() {
   audioUnavailable.hidden = audio.available;
-  audioRow.hidden = !audio.available;
+  audioControls.hidden = !audio.available;
   if (!audio.available) {
     audioSignature = '';
-    audioButtons.clear();
-    audioRow.replaceChildren();
+    deviceSelect.replaceChildren();
     return;
   }
 
@@ -222,63 +240,81 @@ function renderAudio() {
   const signature = devices.map((device) => `${device.id}\u0000${device.name ?? ''}`).join('\u0001');
   if (signature !== audioSignature) {
     audioSignature = signature;
-    audioButtons.clear();
-    const buttons = devices.map((device) => {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'audio-device';
-      const name = document.createElement('span');
-      name.className = 'audio-name';
-      name.textContent = device.name ?? device.id;
-      button.append(name);
-      button.title = device.name ?? device.id;
-      button.addEventListener('click', () => selectDevice(device.id));
-      audioButtons.set(device.id, button);
-      return button;
-    });
-    audioRow.replaceChildren(...buttons);
+    deviceSelect.replaceChildren(...devices.map((device) => new Option(device.name ?? device.id, device.id)));
   }
+  if (!pendingAudioId) deviceSelect.value = audio.defaultId ?? '';
+  deviceSelect.disabled = Boolean(pendingAudioId);
 
-  for (const [id, button] of audioButtons) {
-    const active = id === audio.defaultId;
-    const pending = id === pendingAudioId;
-    button.classList.toggle('active', active);
-    button.classList.toggle('pending', pending);
-    button.setAttribute('aria-pressed', String(active));
-    button.disabled = pending;
-    if (pending) {
-      button.setAttribute('aria-busy', 'true');
-    } else {
-      button.removeAttribute('aria-busy');
-    }
-  }
+  const hasDefault = audio.defaultId !== null;
+  volumeSlider.disabled = !hasDefault;
+  muteButton.disabled = !hasDefault;
+  // While the user drags or a change is in flight, the slider is the source of truth.
+  if (!volumeHeld && !volumeSending) volumeSlider.value = String(Math.round(audio.volume * 100));
+  volumeValue.textContent = `${volumeSlider.value}%`;
+  muteButton.textContent = t(audio.muted ? 'unmute' : 'mute');
+  muteButton.classList.toggle('muted', audio.muted);
 }
 
-function showAudioError() {
-  audioError.textContent = t('audioError');
+function showAudioError(key = 'audioError') {
+  audioError.textContent = t(key);
   audioError.hidden = false;
   clearTimeout(audioErrorTimer);
   audioErrorTimer = setTimeout(() => { audioError.hidden = true; }, 4000);
 }
 
+function postJson(url, body) {
+  return fetch(url, {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+    // A hung request would otherwise stall the volume queue silently.
+    signal: AbortSignal.timeout(5000),
+  }).then((response) => {
+    if (!response.ok) throw new Error(String(response.status));
+  });
+}
+
 async function selectDevice(deviceId) {
-  if (pendingAudioId) return;
+  if (pendingAudioId || deviceId === audio.defaultId) return;
   pendingAudioId = deviceId;
   audioError.hidden = true;
   renderAudio();
   try {
-    const response = await fetch('/api/audio/default', {
-      method: 'POST',
-      credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ deviceId }),
-    });
-    if (!response.ok) throw new Error(String(response.status));
-  } catch {
-    showAudioError();
-  } finally {
+    await postJson('/api/audio/default', { deviceId });
     pendingAudioId = null;
+    // Keep showing the chosen device; the confirming audio event re-renders the real default.
+    deviceSelect.disabled = false;
+  } catch {
+    pendingAudioId = null;
+    showAudioError();
     renderAudio();
+  }
+}
+
+// Sends slider values one request at a time, always the latest: dragging must not pile up requests.
+async function sendVolume(value) {
+  queuedVolume = value;
+  if (volumeSending) return;
+  volumeSending = true;
+  while (queuedVolume !== null) {
+    const volume = queuedVolume;
+    queuedVolume = null;
+    try {
+      await postJson('/api/audio/volume', { volume });
+    } catch {
+      showAudioError('volumeError');
+    }
+  }
+  volumeSending = false;
+  renderAudio();
+}
+
+async function toggleMute() {
+  try {
+    await postJson('/api/audio/volume', { muted: !audio.muted });
+  } catch {
+    showAudioError('volumeError');
   }
 }
 
@@ -433,6 +469,21 @@ async function keepAwake() {
 
 function init() {
   applyI18n();
+
+  deviceSelect.addEventListener('change', () => selectDevice(deviceSelect.value));
+  muteButton.addEventListener('click', toggleMute);
+  volumeSlider.addEventListener('input', () => {
+    volumeValue.textContent = `${volumeSlider.value}%`;
+    sendVolume(Number(volumeSlider.value) / 100);
+  });
+  volumeSlider.addEventListener('pointerdown', () => { volumeHeld = true; });
+  const releaseVolume = () => {
+    if (!volumeHeld) return;
+    volumeHeld = false;
+    renderAudio();
+  };
+  window.addEventListener('pointerup', releaseVolume);
+  window.addEventListener('pointercancel', releaseVolume);
 
   historyOpen.addEventListener('click', openHistory);
   historyClose.addEventListener('click', () => closeHistory());

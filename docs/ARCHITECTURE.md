@@ -121,7 +121,8 @@
 - On load `GET /api/state`, then `EventSource('/api/events')`. On reconnect the browser sends `Last-Event-ID` automatically.
 - New notification: large card (app, time, text), short highlight, optional vibration (`navigator.vibrate`).
 - Swipe up: history list, last 5, newest first.
-- Audio output: a row of device buttons, the active one highlighted. A tap sends `POST /api/audio/default`. The highlight only moves when the confirming `audio` event arrives.
+- Audio output: a device dropdown (`POST /api/audio/default`), a volume slider and a mute/unmute button for the default device (`POST /api/audio/volume`). The displayed state follows the confirming `audio` event.
+- Installable as a web app (`manifest.json`, `display: fullscreen`): "Add to Home screen" / "Install app" from the browser menu.
 - Connection indicator: "live" or "disconnected", clearly different from "no new notifications".
 - Keep awake: `navigator.wakeLock.request('screen')`, re-requested on `visibilitychange`. Fallback: Android developer option "Stay awake while charging".
 - UI language: English by default, Hungarian via `navigator.language`. Strings in one small dictionary in `app.js`.
@@ -138,6 +139,7 @@ Every endpoint requires the session cookie, except `/pair`, `POST /api/pair` and
 | `GET /api/state` | Full state |
 | `GET /api/events` | SSE stream |
 | `POST /api/audio/default` | `{"deviceId":"..."}` → `202`, the result arrives as an `audio` event |
+| `POST /api/audio/volume` | `{"volume":0.5}` and/or `{"muted":true}` (default device, volume 0..1) → `202`, the result arrives as an `audio` event |
 | `GET /healthz` | `200`, no body (tray and Tailscale checks) |
 
 `GET /api/state` response:
@@ -151,7 +153,9 @@ Every endpoint requires the session cookie, except `/pair`, `POST /api/pair` and
   ],
   "audio": {
     "defaultId": "{0.0.0.00000000}.{…}",
-    "devices": [ { "id": "{0.0.0.00000000}.{…}", "name": "Speakers (Realtek)" } ]
+    "devices": [ { "id": "{0.0.0.00000000}.{…}", "name": "Speakers (Realtek)" } ],
+    "volume": 0.42,
+    "muted": false
   }
 }
 ```
@@ -165,7 +169,7 @@ data: {"id":382,"app":"Teams","time":"…","lines":["…"]}
 
 id: 1044
 event: audio
-data: {"defaultId":"…","devices":[…]}
+data: {"defaultId":"…","devices":[…],"volume":0.42,"muted":false}
 
 event: reset
 data: {"instanceId":"…"}

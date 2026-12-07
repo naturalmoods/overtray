@@ -32,6 +32,7 @@ internal enum SetDefaultResult { Accepted, UnknownDevice, Unavailable }
 internal sealed class AudioOutputService : IDisposable
 {
     private static readonly TimeSpan RefreshDebounce = TimeSpan.FromMilliseconds(200);
+    private static readonly TimeSpan VolumeLockTimeout = TimeSpan.FromSeconds(2);
     private static readonly Role[] AllRoles = [Role.Console, Role.Multimedia, Role.Communications];
 
     private readonly EventQueue _queue;
@@ -42,6 +43,9 @@ internal sealed class AudioOutputService : IDisposable
     private AudioState _current = AudioState.Unavailable;
     private MMDeviceEnumerator? _enumerator;
     private MMDeviceNotificationClient? _notifications;
+    // The default endpoint stays open so its volume callback stays registered. Guarded by _gate.
+    private MMDevice? _defaultDevice;
+    private string? _defaultDeviceId;
     private bool _started;
     private bool _disposed;
 
@@ -75,6 +79,10 @@ internal sealed class AudioOutputService : IDisposable
         // Never run the IPolicyConfig call on the caller's thread: it might be the STA UI thread.
         Task.Run(() => SetDefaultCore(deviceId)).GetAwaiter().GetResult();
 
+    // Sets the default device's volume (0..1) and/or mute. The confirmed state arrives later as an audio event.
+    public bool SetVolume(float? volume, bool? muted) =>
+        Task.Run(() => SetVolumeCore(volume, muted)).GetAwaiter().GetResult();
+
     public void Dispose()
     {
         MMDeviceEnumerator? enumerator;
@@ -94,6 +102,8 @@ internal sealed class AudioOutputService : IDisposable
         // COM teardown also runs on the pool: Dispose is usually called from the WinForms UI thread.
         Task.Run(() =>
         {
+            lock (_gate)
+                ReleaseDefault();
             notifications?.Dispose();
             enumerator?.Dispose();
         }).GetAwaiter().GetResult();
@@ -149,13 +159,14 @@ internal sealed class AudioOutputService : IDisposable
             ScheduleRefresh();
     }
 
+    private void OnVolumeNotification(AudioVolumeNotificationData data) => ScheduleRefresh();
+
+    // Runs on COM callback threads: never take _gate here. Unregistering a callback under _gate
+    // waits for running callbacks, so a callback blocked on _gate would deadlock it.
     private void ScheduleRefresh()
     {
-        lock (_gate)
-        {
-            if (_disposed)
-                return;
-        }
+        if (Volatile.Read(ref _disposed))
+            return;
 
         try
         {
@@ -242,6 +253,41 @@ internal sealed class AudioOutputService : IDisposable
         }
     }
 
+    private bool SetVolumeCore(float? volume, bool? muted)
+    {
+        // A busy gate must fail the request, not hang it: the phone would wait forever without an error.
+        if (!Monitor.TryEnter(_gate, VolumeLockTimeout))
+        {
+            _log.LogWarning("Volume change skipped: audio state busy");
+            return false;
+        }
+
+        try
+        {
+            if (_disposed || _defaultDevice is null)
+            {
+                _log.LogWarning("Volume change skipped: no default device");
+                return false;
+            }
+
+            var endpoint = _defaultDevice.AudioEndpointVolume;
+            if (volume is { } level)
+                endpoint.MasterVolumeLevelScalar = level;
+            if (muted is { } mute)
+                endpoint.Mute = mute;
+            return true;
+        }
+        catch (Exception ex)
+        {
+            LogFailure("Volume change failed", ex);
+            return false;
+        }
+        finally
+        {
+            Monitor.Exit(_gate);
+        }
+    }
+
     private void PublishUnavailable()
     {
         lock (_gate)
@@ -260,7 +306,8 @@ internal sealed class AudioOutputService : IDisposable
         _queue.PublishAudio(state);
     }
 
-    private static AudioState BuildState(MMDeviceEnumerator enumerator)
+    // Callers hold _gate.
+    private AudioState BuildState(MMDeviceEnumerator enumerator)
     {
         var devices = new List<AudioDevice>();
         using (var collection = enumerator.EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active))
@@ -272,7 +319,65 @@ internal sealed class AudioOutputService : IDisposable
             }
         }
 
-        return new AudioState(true, GetDefaultId(enumerator), devices);
+        var defaultDevice = TrackDefault(enumerator);
+        if (defaultDevice is null)
+            return new AudioState(true, null, devices);
+
+        var endpoint = defaultDevice.AudioEndpointVolume;
+        return new AudioState(true, _defaultDeviceId, devices, endpoint.MasterVolumeLevelScalar, endpoint.Mute);
+    }
+
+    // Callers hold _gate. Swaps the tracked default endpoint (and its volume callback) when the default changed.
+    private MMDevice? TrackDefault(MMDeviceEnumerator enumerator)
+    {
+        if (!enumerator.TryGetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia, out var device) || device is null)
+        {
+            ReleaseDefault();
+            return null;
+        }
+
+        var id = device.ID;
+        if (id == _defaultDeviceId && _defaultDevice is not null)
+        {
+            device.Dispose();
+            return _defaultDevice;
+        }
+
+        ReleaseDefault();
+        try
+        {
+            device.AudioEndpointVolume.OnVolumeNotification += OnVolumeNotification;
+        }
+        catch
+        {
+            device.Dispose();
+            throw;
+        }
+
+        _defaultDevice = device;
+        _defaultDeviceId = id;
+        return device;
+    }
+
+    // Callers hold _gate.
+    private void ReleaseDefault()
+    {
+        var device = _defaultDevice;
+        _defaultDevice = null;
+        _defaultDeviceId = null;
+        if (device is null)
+            return;
+
+        try
+        {
+            device.AudioEndpointVolume.OnVolumeNotification -= OnVolumeNotification;
+            device.Dispose();
+        }
+        catch (Exception ex)
+        {
+            // An unplugged endpoint may refuse; the wrapper is dropped either way.
+            LogFailure("Releasing audio endpoint failed", ex);
+        }
     }
 
     private static string? GetDefaultId(MMDeviceEnumerator enumerator)
@@ -287,7 +392,9 @@ internal sealed class AudioOutputService : IDisposable
     private static bool SameState(AudioState left, AudioState right) =>
         left.Available == right.Available
         && left.DefaultId == right.DefaultId
-        && left.Devices.SequenceEqual(right.Devices);
+        && left.Devices.SequenceEqual(right.Devices)
+        && left.Volume == right.Volume
+        && left.Muted == right.Muted;
 
     private void LogFailure(string what, Exception ex) =>
         _log.LogWarning("{What}: {Type} (0x{HResult:X8})", what, ex.GetType().Name, ex.HResult);

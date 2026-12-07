@@ -6,7 +6,13 @@
     <meta name="color-scheme" content="dark">
     <meta name="theme-color" content="#0a0c10">
     <title>Overtray</title>
-    <link rel="stylesheet" href="style.css">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="manifest" href="/manifest.json">
+    <link rel="icon" href="/icons/icon-192.png">
+    <link rel="apple-touch-icon" href="/icons/icon-180.png">
+    <link rel="stylesheet" href="style.css?v=2">
   </head>
   <body>
     <section id="unpaired" class="screen-message" hidden>
@@ -39,8 +45,15 @@
       </main>
 
       <footer class="audio">
-        <h2 class="audio-title" data-i18n="audio">Audio output</h2>
-        <div id="audio-devices" class="audio-devices"></div>
+        <label class="audio-title" for="audio-device" data-i18n="audio">Audio output</label>
+        <div id="audio-controls" class="audio-controls">
+          <select id="audio-device" class="audio-select"></select>
+          <div class="volume-row">
+            <button id="audio-mute" class="mute" type="button" data-i18n="mute">Mute</button>
+            <input id="audio-volume" class="volume" type="range" min="0" max="100" step="1" aria-label="Volume">
+            <output id="audio-volume-value" class="volume-value" for="audio-volume"></output>
+          </div>
+        </div>
         <p id="audio-unavailable" class="note" data-i18n="audioUnavailable" hidden></p>
         <p id="audio-error" class="error" role="status" hidden></p>
       </footer>
@@ -57,6 +70,6 @@
 
     <p id="announcer" class="sr-only" aria-live="polite" aria-atomic="true"></p>
 
-    <script src="app.js" defer></script>
+    <script src="app.js?v=2" defer></script>
   </body>
 </html>

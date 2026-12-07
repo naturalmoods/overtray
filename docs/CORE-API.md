@@ -21,7 +21,8 @@ public static class OvertrayJson
 ```csharp
 public sealed record AudioDevice(string Id, string Name);
 // Available=false: audio switching unavailable (e.g. IPolicyConfig broke); DefaultId null, Devices empty.
-public sealed record AudioState(bool Available, string? DefaultId, IReadOnlyList<AudioDevice> Devices)
+// Volume (0..1) and Muted belong to the default device.
+public sealed record AudioState(bool Available, string? DefaultId, IReadOnlyList<AudioDevice> Devices, float Volume = 0, bool Muted = false)
 {
     public static AudioState Unavailable { get; }
 }

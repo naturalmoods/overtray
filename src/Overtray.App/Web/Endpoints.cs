@@ -26,6 +26,7 @@ internal static class Endpoints
         app.MapGet("/api/state", (EventQueue queue) => Results.Json(queue.GetState(), OvertrayJson.Options));
         app.MapGet("/api/events", StreamAsync);
         app.MapPost("/api/audio/default", SetDefaultAsync);
+        app.MapPost("/api/audio/volume", SetVolumeAsync);
         app.MapGet("/healthz", () => Results.Ok());
     }
 
@@ -73,6 +74,25 @@ internal static class Endpoints
             SetDefaultResult.UnknownDevice => Results.BadRequest(),
             _ => Results.StatusCode(StatusCodes.Status503ServiceUnavailable),
         };
+    }
+
+    private static async Task<IResult> SetVolumeAsync(HttpContext context, AudioOutputService audio)
+    {
+        // Same CSRF guard as SetDefaultAsync: JSON only.
+        if (!context.Request.HasJsonContentType())
+            return Results.StatusCode(StatusCodes.Status415UnsupportedMediaType);
+
+        VolumeRequest? request = await ReadJsonAsync<VolumeRequest>(context);
+        if (request is null
+            || (request.Volume is null && request.Muted is null)
+            || (request.Volume is { } level && !(level >= 0 && level <= 1)))
+        {
+            return Results.BadRequest();
+        }
+
+        return audio.SetVolume(request.Volume, request.Muted)
+            ? Results.Accepted()
+            : Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
     }
 
     private static async Task StreamAsync(HttpContext context, EventQueue queue, SseConnections connections)
@@ -178,3 +198,5 @@ internal static class Endpoints
 internal sealed record PairRequest(string? Code);
 
 internal sealed record AudioRequest(string? DeviceId);
+
+internal sealed record VolumeRequest(float? Volume, bool? Muted);

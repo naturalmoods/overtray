@@ -212,12 +212,12 @@ public sealed class EventQueueTests
             """{"id":7,"app":"Teams","time":"2026-12-05T19:41:03+00:00","lines":["Anna","Hi"]}""",
             JsonSerializer.Serialize(item, OvertrayJson.Options));
 
-        var audio = new AudioState(true, "dev-1", [new AudioDevice("dev-1", "Speakers")]);
+        var audio = new AudioState(true, "dev-1", [new AudioDevice("dev-1", "Speakers")], 0.5f, true);
         Assert.Equal(
-            """{"available":true,"defaultId":"dev-1","devices":[{"id":"dev-1","name":"Speakers"}]}""",
+            """{"available":true,"defaultId":"dev-1","devices":[{"id":"dev-1","name":"Speakers"}],"volume":0.5,"muted":true}""",
             JsonSerializer.Serialize(audio, OvertrayJson.Options));
         Assert.Equal(
-            """{"available":false,"defaultId":null,"devices":[]}""",
+            """{"available":false,"defaultId":null,"devices":[],"volume":0,"muted":false}""",
             JsonSerializer.Serialize(AudioState.Unavailable, OvertrayJson.Options));
         Assert.Equal(
             """{"state":"new"}""",
@@ -237,11 +237,13 @@ public sealed class EventQueueTests
         Assert.Equal(item.Time, parsedItem.Time);
         Assert.Equal(item.Lines, parsedItem.Lines);
 
-        var audio = new AudioState(true, "dev-1", [new AudioDevice("dev-1", "Speakers")]);
+        var audio = new AudioState(true, "dev-1", [new AudioDevice("dev-1", "Speakers")], 0.25f, true);
         var audioEvent = queue.PublishAudio(audio);
         var parsedAudio = JsonSerializer.Deserialize<AudioState>(audioEvent.Data, OvertrayJson.Options)!;
         Assert.Equal(audio.Available, parsedAudio.Available);
         Assert.Equal(audio.DefaultId, parsedAudio.DefaultId);
+        Assert.Equal(audio.Volume, parsedAudio.Volume);
+        Assert.Equal(audio.Muted, parsedAudio.Muted);
         Assert.Equal(
             audio.Devices.Select(device => (device.Id, device.Name)),
             parsedAudio.Devices.Select(device => (device.Id, device.Name)));

@@ -58,8 +58,9 @@ internal sealed class WebHost : IAsyncDisposable
             headers["X-Content-Type-Options"] = "nosniff";
             headers["Referrer-Policy"] = "no-referrer";
             headers["X-Frame-Options"] = "DENY";
-            if (context.Request.Path.StartsWithSegments("/api"))
-                headers["Cache-Control"] = "no-store";
+            // no-cache: pages and scripts revalidate (ETag) on every load, so an upgrade never runs
+            // a new index.html against a heuristically cached old app.js.
+            headers["Cache-Control"] = context.Request.Path.StartsWithSegments("/api") ? "no-store" : "no-cache";
 
             await next();
         });
