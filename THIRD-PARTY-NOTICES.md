@@ -1,13 +1,15 @@
 # Third-party notices
 
-Overtray is MIT licensed (see `LICENSE`). It uses or adapts the following MIT
-licensed projects. The full license text of each is reproduced below, unchanged.
+Overtray is MIT licensed (see `LICENSE`). It uses or adapts the following
+projects. The full license text of each MIT project is reproduced below, unchanged; the
+font's license ships next to it.
 
 | Project | Used for | License |
 |---|---|---|
 | [PhoneBox](https://github.com/ersinkoc/phonebox) | `ControlDeck.Native.cs` is the base of the audio device list and `IPolicyConfig` switching; `PushStore.cs` and `NotificationBridge.cs` informed the event-queue and logging patterns (code rewritten). | MIT |
 | [NAudio](https://github.com/naudio/NAudio) (NuGet: `NAudio.Wasapi`) | Windows Core Audio device enumeration and notifications. | MIT |
 | [QRCoder](https://github.com/Shane32/QRCoder) (NuGet: `QRCoder`) | Pairing QR code generation. | MIT |
+| [Geist](https://github.com/vercel/geist-font) (npm: `geist`) | Phone page typeface, `wwwroot/fonts/Geist-Variable.woff2`. | SIL OFL 1.1 |
 
 ## PhoneBox
 
@@ -84,3 +86,11 @@ COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
 IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
+
+## Geist
+
+Source: https://github.com/vercel/geist-font
+
+Copyright (c) 2023 Vercel, in collaboration with basement.studio. Licensed under the SIL
+Open Font License, Version 1.1. The full license text is in
+`src/Overtray.App/wwwroot/fonts/Geist-OFL.txt` and is installed with the font.

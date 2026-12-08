@@ -1,3 +1,11 @@
+@font-face {
+  font-family: Geist;
+  src: url('fonts/Geist-Variable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   color-scheme: dark;
   --bg: #0a0c10;
@@ -57,7 +65,8 @@ body {
   overflow: hidden;
   background: radial-gradient(120% 80% at 50% -10%, #141c2b 0%, var(--bg) 55%) fixed;
   color: var(--text);
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-family: Geist, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-optical-sizing: auto;
   font-size: var(--fs-body);
   line-height: 1.4;
   -webkit-text-size-adjust: 100%;
@@ -162,14 +171,98 @@ select {
   box-shadow: 0 18px 44px rgba(0, 0, 0, 0.35);
 }
 
+/* The three newest notifications. A size container: the cards go compact when it is short. */
 .latest {
+  container: feed / size;
   flex: 1;
   display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
   min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  list-style: none;
 }
 
-.latest-card {
+.latest > li {
+  flex: none;
+  display: flex;
+}
+
+.feed-card {
   flex: 1;
+  gap: var(--space-2);
+  min-height: 0;
+  padding: var(--space-4);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  box-shadow: none;
+}
+
+.feed-card .card-lines p {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  flex: none;
+  overflow: hidden;
+  font-size: var(--fs-control);
+}
+
+.feed-card .card-lines p:first-child {
+  font-weight: 600;
+}
+
+.feed-card:not(.newest) .card-lines p:not(:first-child) {
+  color: var(--muted);
+}
+
+.feed-card.newest {
+  border-color: color-mix(in oklab, var(--accent) 55%, var(--border));
+  background: linear-gradient(155deg, var(--surface-raised), var(--surface) 70%);
+  box-shadow: inset 3px 0 0 var(--accent), 0 12px 32px rgba(0, 0, 0, 0.3);
+}
+
+.feed-card.newest .card-lines p {
+  -webkit-line-clamp: 3;
+  font-size: var(--fs-body);
+}
+
+/* Short space (rotated phone): older cards keep only their first line. */
+@container feed (height < 26rem) {
+  .feed-card {
+    gap: var(--space-1);
+    padding-block: var(--space-3);
+  }
+
+  .feed-card:not(.newest) .card-lines p {
+    -webkit-line-clamp: 1;
+  }
+
+  .feed-card:not(.newest) .card-lines p:not(:first-child) {
+    display: none;
+  }
+
+  .feed-card.newest .card-lines p {
+    -webkit-line-clamp: 2;
+  }
+}
+
+@container feed (height < 17rem) {
+  .feed-card.newest .card-lines p:not(:first-child) {
+    -webkit-line-clamp: 1;
+  }
+}
+
+.newest-badge {
+  flex: none;
+  margin-inline-start: auto;
+  padding: 2px var(--space-2);
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--accent) 18%, transparent);
+  color: var(--accent);
+  font-size: var(--fs-label);
+  font-weight: 600;
 }
 
 .card::after {
@@ -228,15 +321,6 @@ select {
   margin: 0;
   overflow-wrap: break-word;
   text-wrap: pretty;
-}
-
-.latest-card .card-lines p {
-  font-size: var(--fs-title);
-  line-height: 1.3;
-}
-
-.latest-card .card-lines p:first-child {
-  font-weight: 600;
 }
 
 .history-card {
@@ -314,8 +398,10 @@ select {
   border-radius: 999px;
 }
 
-.history-open {
-  align-self: center;
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
 }
 
 .history-open:hover,

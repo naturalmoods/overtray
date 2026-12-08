@@ -22,6 +22,7 @@ const STRINGS = {
     minutesAgo: '{n} min ago',
     hoursAgo: '{n} h ago',
     announce: 'New notification:',
+    newest: 'Newest',
   },
   hu: {
     connecting: 'Kapcsolódás…',
@@ -44,12 +45,14 @@ const STRINGS = {
     minutesAgo: '{n} perce',
     hoursAgo: '{n} órája',
     announce: 'Új értesítés:',
+    newest: 'Legújabb',
   },
 };
 
 const lang = (navigator.language || '').toLowerCase().startsWith('hu') ? 'hu' : 'en';
 const locale = lang === 'hu' ? 'hu-HU' : 'en-US';
 const strings = STRINGS[lang];
+const VISIBLE = 3;
 const t = (key) => strings[key] ?? STRINGS.en[key] ?? key;
 
 const app = document.getElementById('app');
@@ -178,12 +181,21 @@ function vibrate() {
 function renderLatest(animate) {
   const notification = notifications[0];
   latest.hidden = !notification;
-  latest.replaceChildren();
+  latest.replaceChildren(...notifications.slice(0, VISIBLE).map((item, index) => {
+    const entry = document.createElement('li');
+    const card = buildCard(item, index === 0 ? 'card feed-card newest' : 'card feed-card');
+    if (index === 0) {
+      const badge = document.createElement('span');
+      badge.className = 'newest-badge';
+      badge.textContent = t('newest');
+      card.firstElementChild.insertBefore(badge, card.querySelector('.card-time'));
+    }
+    entry.append(card);
+    return entry;
+  }));
   if (notification) {
-    const card = buildCard(notification, 'card latest-card');
-    latest.append(card);
     if (animate) {
-      card.classList.add('flash');
+      latest.querySelector('.newest').classList.add('flash');
       vibrate();
       announce(notification);
     }
@@ -191,7 +203,8 @@ function renderLatest(animate) {
     emptyText.textContent = live ? t('empty') : t('offline');
   }
   empty.hidden = Boolean(notification);
-  historyOpen.hidden = !notification;
+  // History only adds something once there are more notifications than the stage shows.
+  historyOpen.hidden = notifications.length <= VISIBLE;
 }
 
 function renderHistory() {
