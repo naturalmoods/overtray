@@ -77,6 +77,7 @@ const historyList = document.getElementById('history-list');
 const audioControls = document.getElementById('audio-controls');
 const muteButton = document.getElementById('audio-mute');
 const muteLabel = muteButton.querySelector('.sr-only');
+const muteState = muteButton.querySelector('.mute-label');
 const dial = document.getElementById('dial');
 const dialTicks = document.getElementById('dial-ticks');
 const dialPointer = document.getElementById('dial-pointer');
@@ -547,6 +548,7 @@ function renderAudio() {
   muteLabel.textContent = t(audio.muted ? 'unmute' : 'mute');
   muteButton.setAttribute('aria-pressed', String(audio.muted));
   muteButton.title = muteLabel.textContent;
+  muteState.textContent = t(audio.muted ? 'muted' : 'mute');
   muteButton.classList.toggle('muted', audio.muted);
   dial.classList.toggle('muted', audio.muted);
   dialCaption.textContent = t(audio.muted ? 'muted' : 'volume');
