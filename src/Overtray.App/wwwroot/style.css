@@ -202,6 +202,18 @@ body[data-link='live'] .link-screen {
   color: var(--muted);
 }
 
+/* The link icon sits right after the wordmark as a status badge. The 40px button keeps
+   the tap area; its padding makes the visible gap ~10px. */
+.topbar-brand {
+  display: flex;
+  align-items: center;
+}
+
+.topbar-brand .connection-icon {
+  width: 20px;
+  height: 20px;
+}
+
 
 .topbar-actions {
   display: flex;
