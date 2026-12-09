@@ -1212,8 +1212,8 @@ body[data-link='live'] .link-screen {
     calc(var(--page) + env(safe-area-inset-bottom, 0px))
     calc(var(--page) + env(safe-area-inset-left, 0px));
   background:
-    radial-gradient(90% 50% at 50% 100%, rgba(132, 204, 22, 0.154), transparent 70%),
-    var(--bg);
+    radial-gradient(100% 50% at 50% 100%, rgba(132, 204, 22, 0.06), transparent 70%),
+    linear-gradient(0deg, var(--bg-deep), var(--bg) 60%);
   visibility: hidden;
   transform: translateY(100%);
   transition: transform 280ms var(--ease-out), visibility 0s linear 280ms;
