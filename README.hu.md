@@ -11,6 +11,17 @@ központjában, nagy kártyaként jelenik meg egy töltőn tartott Android telef
 között. Nincs Android-alkalmazás, nincs fiók, nincs felhő: a telefon a saját
 Tailscale-hálózatodon keresztül beszél a PC-vel.
 
+## Képernyőképek
+
+<p>
+  <img src="docs/screenshots/1-portrait.png" width="220" alt="Főképernyő">
+  <img src="docs/screenshots/3-output-menu.png" width="220" alt="Hangkimenet-lista">
+  <img src="docs/screenshots/4-muted.png" width="220" alt="Némítva">
+</p>
+<img src="docs/screenshots/2-landscape.png" width="680" alt="Fekvő nézet">
+
+Minden állapot: [docs/screenshots](docs/screenshots).
+
 ## Hogyan működik
 
 - A PC-n egy kis .NET 10-es tálcaalkalmazás fut. Másodpercenként lekérdezi a Windows

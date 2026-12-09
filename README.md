@@ -11,6 +11,17 @@ on a charger, and the same page switches the PC's audio output between speakers,
 headphones and HDMI. No Android app, no account, no cloud: the phone talks to the PC over
 your own Tailscale network.
 
+## Screenshots
+
+<p>
+  <img src="docs/screenshots/1-portrait.png" width="220" alt="Main screen">
+  <img src="docs/screenshots/3-output-menu.png" width="220" alt="Audio output list">
+  <img src="docs/screenshots/4-muted.png" width="220" alt="Muted">
+</p>
+<img src="docs/screenshots/2-landscape.png" width="680" alt="Landscape">
+
+All states: [docs/screenshots](docs/screenshots).
+
 ## How it works
 
 - A small .NET 10 tray app on the PC polls the Windows notification listener every second
