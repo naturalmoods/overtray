@@ -34,6 +34,11 @@ dotnet build src/Overtray.App -c Release         # compile check on Linux too
 
 Please run the tests before opening a pull request. CI runs the same commands.
 
+The phone page can be worked on without Windows: `node tools/fake-server.mjs` serves
+`wwwroot` with a fake API on `http://127.0.0.1:47801`. Open `/pair#testcode` to pair, and
+`/dev` for buttons that send notifications, drop the connection for a few seconds (to see the
+connect animation) or toggle audio.
+
 ## Rules
 
 - `Overtray.Core` stays platform independent; anything that touches Windows APIs belongs

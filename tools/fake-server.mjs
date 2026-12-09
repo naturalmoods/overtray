@@ -20,6 +20,20 @@ const STATIC = new Map([
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
   ['/pair.js', ['pair.js', 'text/javascript; charset=utf-8']],
   ['/style.css', ['style.css', 'text/css; charset=utf-8']],
+  ['/manifest.json', ['manifest.json', 'application/manifest+json']],
+  ['/fonts/Geist-Variable.woff2', ['fonts/Geist-Variable.woff2', 'font/woff2']],
+  ['/fonts/GeistMono-Variable.woff2', ['fonts/GeistMono-Variable.woff2', 'font/woff2']],
+  ['/icons/icon-180.png', ['icons/icon-180.png', 'image/png']],
+  ['/icons/icon-192.png', ['icons/icon-192.png', 'image/png']],
+  ['/icons/icon-512.png', ['icons/icon-512.png', 'image/png']],
+]);
+
+// Dev-only control panel (buttons for the /dev endpoints), served from tools/.
+const TOOLS = dirname(fileURLToPath(import.meta.url));
+const DEV_STATIC = new Map([
+  ['/dev', ['dev-panel.html', 'text/html; charset=utf-8']],
+  ['/dev-panel.js', ['dev-panel.js', 'text/javascript; charset=utf-8']],
+  ['/dev-panel.css', ['dev-panel.css', 'text/css; charset=utf-8']],
 ]);
 
 let instanceId = randomBytes(16).toString('hex');
@@ -33,14 +47,24 @@ const devices = [
   { id: 'hdmi', name: 'HDMI (Dell U2720Q)' },
 ];
 let defaultId = devices[0].id;
+let volume = 0.64;
+let muted = false;
 let buffer = [];
 const clients = new Set();
 let sessionToken = randomBytes(16).toString('hex');
 let sessionActive = true;
 let downUntil = 0;
+let sample = 0;
+const SAMPLES = [
+  { app: 'Discord', lines: ['Anna', "are you coming tonight? we're meeting at 8 at the usual place"] },
+  { app: 'Outlook', lines: ['Invoice #2231', 'Your payment was received. Thank you for your order.'] },
+  { app: 'Spotify', lines: ['Now playing', 'Midnight City – M83'] },
+  { app: 'Windows Security', lines: ['Scan complete', 'No threats found.'] },
+  { app: 'Steam', lines: ['Download complete', 'Your game is ready to play.'] },
+];
 
 const audioState = () => audioAvailable
-  ? { available: true, defaultId, devices }
+  ? { available: true, defaultId, devices, volume, muted }
   : { available: false, defaultId: null, devices: [] };
 
 function send(res, status, body = '', type = 'text/plain; charset=utf-8', extra = {}) {
@@ -173,14 +197,24 @@ async function route(req, res) {
     return send(res, 202);
   }
 
+  if (req.method === 'POST' && path === '/api/audio/volume') {
+    const body = await readJson(req);
+    if (!audioAvailable) return send(res, 409, 'audio unavailable');
+    if (typeof body.volume === 'number' && Number.isFinite(body.volume)) volume = Math.min(1, Math.max(0, body.volume));
+    if (typeof body.muted === 'boolean') muted = body.muted;
+    setTimeout(() => publish('audio', audioState()), 60);
+    return send(res, 202);
+  }
+
   if (req.method === 'POST' && path === '/dev/notify') {
     const body = await readJson(req);
     const notification = {
       id: nextNotificationId++,
-      app: typeof body.app === 'string' && body.app ? body.app : 'Test app',
+      app: typeof body.app === 'string' && body.app ? body.app : SAMPLES[sample % SAMPLES.length].app,
       time: new Date().toISOString(),
-      lines: Array.isArray(body.lines) ? body.lines.map(String) : ['Hello from Overtray', 'This is a test notification.'],
+      lines: Array.isArray(body.lines) ? body.lines.map(String) : SAMPLES[sample % SAMPLES.length].lines,
     };
+    sample += 1;
     notifications = [notification, ...notifications].slice(0, 5);
     publish('notification', notification);
     return sendJson(res, 202, notification);
@@ -217,6 +251,11 @@ async function route(req, res) {
     return sendJson(res, 200, { paired: false });
   }
 
+  const devFile = DEV_STATIC.get(path);
+  if (req.method === 'GET' && devFile) {
+    return send(res, 200, await readFile(join(TOOLS, devFile[0])), devFile[1]);
+  }
+
   const file = STATIC.get(path);
   if (req.method === 'GET' && file) {
     try {
@@ -238,5 +277,6 @@ const server = createServer((req, res) => {
 
 server.listen(PORT, HOST, () => {
   console.log(`Overtray fake server: http://${HOST}:${PORT}/`);
-  console.log('Pair with code "testcode": /pair#testcode');
+  console.log(`Phone page (pairs on open): http://${HOST}:${PORT}/pair#testcode`);
+  console.log(`Control panel:              http://${HOST}:${PORT}/dev`);
 });
