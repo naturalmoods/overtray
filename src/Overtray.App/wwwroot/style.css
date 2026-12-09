@@ -243,7 +243,7 @@ svg {
 }
 
 .connection[data-state='live'] {
-  color: var(--muted);
+  color: var(--good);
 }
 
 .connection[data-state='live'] .link-left,
@@ -283,15 +283,12 @@ svg {
 @keyframes joined {
   0%,
   30% {
-    color: var(--muted);
     filter: none;
   }
   55% {
-    color: var(--accent-2);
-    filter: drop-shadow(0 0 6px rgba(147, 197, 253, 0.8));
+    filter: drop-shadow(0 0 6px rgba(74, 222, 128, 0.8));
   }
   100% {
-    color: var(--muted);
     filter: none;
   }
 }
@@ -809,8 +806,11 @@ svg {
 }
 
 .output-label {
+  overflow: hidden;
   color: var(--muted);
   font-size: 0.5625rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .output-name {
@@ -1180,6 +1180,46 @@ svg {
   clip: rect(0 0 0 0);
   white-space: nowrap;
   border: 0;
+}
+
+/* Short upright screens: a smaller dial and fewer lines, so the notifications keep their room. */
+@container page (orientation: portrait) and (height < 46rem) {
+  .dial {
+    --size: min(66cqi, 32cqb, 300px);
+  }
+
+  .newest .card-lines p {
+    -webkit-line-clamp: 3;
+  }
+}
+
+@container page (orientation: portrait) and (height < 38rem) {
+  #app {
+    gap: var(--space-3);
+  }
+
+  .dial {
+    --size: min(60cqi, 29cqb, 260px);
+  }
+
+  .newest {
+    gap: var(--space-2);
+    padding: var(--space-4);
+  }
+
+  .newest .card-lines p {
+    -webkit-line-clamp: 2;
+    font-size: 1rem;
+  }
+
+  .newest .card-lines p:first-child {
+    -webkit-line-clamp: 1;
+    font-size: 1.25rem;
+  }
+
+  .audio-controls {
+    gap: var(--space-3);
+  }
 }
 
 /* Rotated phone: notifications on the left, the dial on the right. */

@@ -244,8 +244,20 @@ function renderLatest(animate) {
     emptyText.textContent = live ? t('empty') : t('offline');
   }
   empty.hidden = Boolean(notification);
+  fitLatest();
   // History only adds something once there are more notifications than the stage shows.
   historyOpen.hidden = notifications.length <= VISIBLE;
+}
+
+// Older rows that do not fit completely are hidden rather than cut in half.
+function fitLatest() {
+  const rows = [...latest.children];
+  for (const row of rows) row.hidden = false;
+  if (latest.hidden) return;
+  const limit = latest.getBoundingClientRect().bottom + 0.5;
+  for (const row of rows.slice(1)) {
+    if (row.getBoundingClientRect().bottom > limit) row.hidden = true;
+  }
 }
 
 function renderHistory() {
@@ -655,6 +667,7 @@ async function keepAwake() {
 function init() {
   applyI18n();
 
+  new ResizeObserver(() => fitLatest()).observe(document.getElementById('stage'));
   buildDialTicks();
   renderDial();
   muteButton.addEventListener('click', toggleMute);
