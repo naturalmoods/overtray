@@ -113,8 +113,8 @@ let volumeLevel = 0;
 // The dial sweeps 270°, from -135° (0 %) to +135° (100 %); the gap sits at the bottom.
 const DIAL_SWEEP = 270;
 const DIAL_TICKS = 55;
-const TICK_FROM = [37, 99, 235];
-const TICK_TO = [147, 197, 253];
+const TICK_FROM = [132, 204, 22];
+const TICK_TO = [220, 250, 138];
 
 function applyI18n() {
   document.documentElement.lang = lang;
@@ -320,15 +320,15 @@ function playJoin() {
   }
 
   if (fromRed) {
-    icon.animate([{ color: fromColor }, { color: '#fbbf24' }], { duration: slideAt, fill: 'forwards' });
+    icon.animate([{ color: fromColor }, { color: '#f5a524' }], { duration: slideAt, fill: 'forwards' });
     spark.animate([{ opacity: 1 }, { opacity: 0 }], { duration: slideAt });
   }
-  if (!fromRed) icon.animate([{ color: '#fbbf24' }, { color: '#fbbf24' }], { duration: turnAt });
+  if (!fromRed) icon.animate([{ color: '#f5a524' }, { color: '#f5a524' }], { duration: turnAt });
   icon.animate([
-    { transform: 'rotate(0deg)', filter: 'drop-shadow(0 0 0 rgba(74, 222, 128, 0))' },
-    { transform: 'rotate(-45deg)', filter: 'drop-shadow(0 0 8px rgba(74, 222, 128, 0.7))' },
+    { transform: 'rotate(0deg)', filter: 'drop-shadow(0 0 0 rgba(198, 244, 50, 0))' },
+    { transform: 'rotate(-45deg)', filter: 'drop-shadow(0 0 8px rgba(198, 244, 50, 0.7))' },
   ], { duration: TURN_MS, delay: turnAt, easing: TURN_EASE, fill: 'both' });
-  icon.animate([{ color: '#fbbf24' }, { color: '#4ade80' }], { duration: TURN_MS, delay: turnAt, easing: TURN_EASE, fill: 'forwards' });
+  icon.animate([{ color: '#f5a524' }, { color: '#c6f432' }], { duration: TURN_MS, delay: turnAt, easing: TURN_EASE, fill: 'forwards' });
   bar.animate([
     { opacity: 0, transform: 'scaleX(0)' },
     { opacity: 1, transform: 'scaleX(1)' },
