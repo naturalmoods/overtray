@@ -269,8 +269,72 @@ function renderHistory() {
   if (!notifications.length) closeHistory(false);
 }
 
+// The chain closing, as one continuous motion with no pause anywhere:
+// the halves pull back a little (anticipation, turning yellow) and flow straight into an
+// S-curve slide together (slow start, fastest in the middle, slow landing). From the fastest
+// point the link tips onto the diagonal, turns green and the bar grows in, and a green scan
+// line sweeps the screen.
+const JOIN_MS = 1200;
+const JOIN_STEPS = 48;
+const YELLOW = [251, 191, 36];
+const GREEN = [74, 222, 128];
+
+const sCurve = (t) => t * t * (3 - 2 * t);
+const clamp01 = (t) => Math.min(1, Math.max(0, t));
+// 0 at t=0 and t=1, peaks early: the pull back, already moving at t=0, never holding still.
+const pullBack = (t) => 16 * t * (1 - t) ** 3;
+const mix = (from, to, k) => from.map((value, index) => Math.round(value + (to[index] - value) * k));
+
+function playJoin() {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const icon = connection.querySelector('.connection-icon');
+  const left = icon.querySelector('.link-left');
+  const right = icon.querySelector('.link-right');
+  const bar = icon.querySelector('.link-bar');
+  const startX = (part) => new DOMMatrix(getComputedStyle(part).transform).m41;
+  const fromLeft = startX(left);
+  const fromRight = startX(right);
+  const fromColor = (getComputedStyle(icon).color.match(/\d+/g) ?? YELLOW).slice(0, 3).map(Number);
+
+  const leftFrames = [];
+  const rightFrames = [];
+  const iconFrames = [];
+  const barFrames = [];
+  for (let step = 0; step <= JOIN_STEPS; step += 1) {
+    const t = step / JOIN_STEPS;
+    const travel = sCurve(t);
+    const back = 0.9 * pullBack(t);
+    leftFrames.push({ transform: `translateX(${(fromLeft * (1 - travel) - back).toFixed(3)}px)` });
+    rightFrames.push({ transform: `translateX(${(fromRight * (1 - travel) + back).toFixed(3)}px)` });
+    // The turn starts at the fastest point of the slide and lands with it.
+    const turn = sCurve(clamp01((t - 0.45) / 0.55));
+    const warm = clamp01(t / 0.2);
+    const color = turn > 0 ? mix(YELLOW, GREEN, turn) : mix(fromColor, YELLOW, warm);
+    const glow = Math.sin(Math.PI * turn) * 0.9;
+    iconFrames.push({
+      transform: `rotate(${(-45 * turn).toFixed(2)}deg)`,
+      color: `rgb(${color.join(' ')})`,
+      filter: `drop-shadow(0 0 ${(6 * glow).toFixed(2)}px rgba(74, 222, 128, ${glow.toFixed(2)}))`,
+    });
+    const grow = sCurve(clamp01((t - 0.45) / 0.4));
+    barFrames.push({ opacity: grow, transform: `scaleX(${grow.toFixed(3)})` });
+  }
+  const timing = { duration: JOIN_MS, easing: 'linear' };
+  left.animate(leftFrames, timing);
+  right.animate(rightFrames, timing);
+  icon.animate(iconFrames, timing);
+  bar.animate(barFrames, timing);
+  document.getElementById('sweep-band').animate([
+    { transform: 'translateY(-28vh)', opacity: 0 },
+    { transform: 'translateY(10vh)', opacity: 1, offset: 0.15 },
+    { transform: 'translateY(100vh)', opacity: 0.6 },
+  ], { duration: 1400, delay: JOIN_MS * 0.45, easing: 'cubic-bezier(0.45, 0, 0.55, 1)' });
+}
+
 function setLive(value) {
+  const joined = value && !live;
   live = value;
+  if (joined) playJoin();
   connection.dataset.state = value ? 'live' : 'down';
   connectionText.textContent = value ? t('live') : t('disconnected');
   // Only a lost connection is tappable: it retries right away instead of waiting for the backoff.
