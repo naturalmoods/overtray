@@ -82,8 +82,8 @@ body {
     calc(var(--page) + env(safe-area-inset-left, 0px));
   overflow: hidden;
   background:
-    radial-gradient(100% 50% at 50% 0%, rgba(132, 204, 22, 0.06), transparent 70%),
-    linear-gradient(180deg, var(--bg-deep), var(--bg) 60%);
+    radial-gradient(100% 50% at 50% 100%, rgba(132, 204, 22, 0.06), transparent 70%),
+    linear-gradient(0deg, var(--bg-deep), var(--bg) 60%);
   color: var(--text);
   font-family: var(--font-sans);
   font-optical-sizing: auto;
@@ -1212,7 +1212,7 @@ body[data-link='live'] .link-screen {
     calc(var(--page) + env(safe-area-inset-bottom, 0px))
     calc(var(--page) + env(safe-area-inset-left, 0px));
   background:
-    radial-gradient(90% 50% at 50% 0%, rgba(132, 204, 22, 0.154), transparent 70%),
+    radial-gradient(90% 50% at 50% 100%, rgba(132, 204, 22, 0.154), transparent 70%),
     var(--bg);
   visibility: hidden;
   transform: translateY(100%);
