@@ -163,7 +163,7 @@ function buildCard(notification, className) {
   const appName = document.createElement('span');
   appName.className = 'card-app';
   appName.textContent = notification.app ?? '';
-  head.append(buildAvatar(notification.app), appName, buildTime(notification.time));
+  head.append(appName, buildTime(notification.time));
 
   const lines = document.createElement('div');
   lines.className = 'card-lines';
@@ -177,14 +177,6 @@ function buildCard(notification, className) {
   return card;
 }
 
-function buildAvatar(app) {
-  const avatar = document.createElement('span');
-  avatar.className = 'avatar';
-  avatar.setAttribute('aria-hidden', 'true');
-  avatar.textContent = [...String(app ?? '').trim()][0]?.toUpperCase() ?? '•';
-  return avatar;
-}
-
 function buildTime(value) {
   const time = document.createElement('time');
   time.className = 'card-time';
@@ -193,24 +185,27 @@ function buildTime(value) {
   return time;
 }
 
-// Older notifications: one line, app and first text line.
+// Older notifications: app name and time, then one line of text under it.
 function buildRow(notification) {
   const row = document.createElement('article');
   row.className = 'row-card';
   const lines = Array.isArray(notification.lines) ? notification.lines.map(String) : [];
-  const text = document.createElement('p');
-  text.className = 'row-text';
+  const head = document.createElement('div');
+  head.className = 'card-head';
   const app = document.createElement('span');
   app.className = 'card-app';
   app.textContent = notification.app ?? '';
+  head.append(app, buildTime(notification.time));
+  const text = document.createElement('p');
+  text.className = 'row-text';
   const title = document.createElement('span');
   title.className = 'row-title';
   title.textContent = lines[0] ?? '';
   const rest = document.createElement('span');
   rest.className = 'row-rest';
   rest.textContent = lines.slice(1).join(' ');
-  text.append(app, title, rest);
-  row.append(buildAvatar(notification.app), text, buildTime(notification.time));
+  text.append(title, rest);
+  row.append(head, text);
   return row;
 }
 
