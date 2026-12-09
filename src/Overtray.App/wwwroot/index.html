@@ -29,9 +29,13 @@
         <span class="brand">Overtray</span>
         <div class="topbar-actions">
           <button id="connection" class="connection" type="button" data-state="connecting">
-            <svg class="connection-icon icon-online" viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(-45 12 12)"><rect x="2.5" y="8.5" width="10.5" height="7" rx="3.5"/><rect x="11" y="8.5" width="10.5" height="7" rx="3.5"/></g></svg>
-            <svg class="connection-icon icon-offline" viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(-45 12 12)"><path d="M10 8.5H6a3.5 3.5 0 0 0 0 7h4M14 8.5h4a3.5 3.5 0 0 1 0 7h-4M12 4.5v2M12 17.5v2"/></g></svg>
-            <span class="connection-text" data-i18n="connecting">Connecting…</span>
+            <svg class="connection-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path class="link-left" d="M9.5 7.5H7.5a4.5 4.5 0 0 0 0 9h2"/>
+              <path class="link-right" d="M14.5 7.5h2a4.5 4.5 0 0 1 0 9h-2"/>
+              <path class="link-bar" d="M8.5 12h7"/>
+              <path class="link-spark" d="M12 4.5v2M12 17.5v2"/>
+            </svg>
+            <span class="connection-text sr-only" data-i18n="connecting">Connecting…</span>
           </button>
           <button id="history-open" class="icon-button" type="button" aria-haspopup="dialog" hidden>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v4h4M12 7v5l3 2"/></svg>
