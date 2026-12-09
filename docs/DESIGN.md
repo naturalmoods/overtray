@@ -21,18 +21,27 @@ Accent glows run at about 70% of the old blue's strength, so the lime does not g
 Colours also set in `app.js`: the dial tick gradient (`TICK_FROM` / `TICK_TO`) and the
 link icon's amber-to-lime turn when it connects.
 
-## Icons: Phosphor, Regular + Fill
+## Icons: Phosphor Regular
 
-- Regular (quiet): history, output chevron.
-- Fill (things you tap): audio output, mute, muted.
-- Inlined as SVG paths with `class="ph"` (filled shapes, not strokes).
+- All icons except the connection link: history, output chevron, audio output, mute, muted.
+- Inlined as SVG paths with `class="ph"` (Phosphor draws them as filled shapes, not strokes).
 
 ## Open: the link icon
 
 The connection link keeps its own hand-drawn shape for now, because its animation moves
 four separate parts (`link-left`, `link-right`, `link-bar`, `link-spark`).
 
-Chosen for later: redraw it in **Phosphor Regular** style (`link-simple-horizontal`:
-two rounded halves and a bar), keeping the same four parts and class names so the
-animation code stays as it is. Check the half-gap (2.5px idle) and pull-back distance
-frame by frame after the redraw. Do not use a filled link: the bar could not draw across.
+Chosen for later: **Lucide `link-2`** (the horizontal link). It is already built like ours,
+a left half, a right half and a bar, so each piece maps straight onto `link-left`,
+`link-right` and `link-bar`; keep `link-spark` as it is. Lucide paths:
+
+```text
+link-left:  M9 17H7A5 5 0 0 1 7 7h2
+link-right: M15 7h2a5 5 0 1 1 0 10h-2
+link-bar:   M8 12h8
+```
+
+Lucide is drawn at a 2px stroke, the Phosphor icons read at about 1.5px: set the link's
+stroke to about 1.6-1.8 so it sits with them. Check the half-gap (2.5px idle) and the
+pull-back distance frame by frame after the swap. Lucide is ISC licensed: add it to
+`THIRD-PARTY-NOTICES.md` when the link is swapped.

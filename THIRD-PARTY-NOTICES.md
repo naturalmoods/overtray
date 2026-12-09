@@ -10,7 +10,7 @@ font's license ships next to it.
 | [NAudio](https://github.com/naudio/NAudio) (NuGet: `NAudio.Wasapi`) | Windows Core Audio device enumeration and notifications. | MIT |
 | [QRCoder](https://github.com/Shane32/QRCoder) (NuGet: `QRCoder`) | Pairing QR code generation. | MIT |
 | [Geist](https://github.com/vercel/geist-font) (npm: `geist`) | Phone page typefaces, `wwwroot/fonts/Geist-Variable.woff2` and `GeistMono-Variable.woff2`. | SIL OFL 1.1 |
-| [Phosphor Icons](https://github.com/phosphor-icons/core) (npm: `@phosphor-icons/core`) | Phone page icons (history, audio output, mute, chevron), inlined as SVG paths in `wwwroot/index.html`. | MIT |
+| [Phosphor Icons](https://github.com/phosphor-icons/core) (npm: `@phosphor-icons/core`) | Phone page icons (history, audio output, mute, chevron; Regular weight), inlined as SVG paths in `wwwroot/index.html`. | MIT |
 
 ## PhoneBox
 
