@@ -119,9 +119,9 @@
 
 - `index.html`, `app.js`, `style.css`, no framework, dark theme.
 - On load `GET /api/state`, then `EventSource('/api/events')`. On reconnect the browser sends `Last-Event-ID` automatically.
-- Notifications: the three newest as cards (app, time, text), the newest marked and highlighted on arrival, optional vibration (`navigator.vibrate`). Font: Geist (self-hosted, OFL).
+- Notifications: the newest as a large card (app, time, text), the next two as one-line rows, each app tinted with its own colour; the newest flashes on arrival, optional vibration (`navigator.vibrate`). Fonts: Geist for text, Geist Mono for uppercase labels and times (both self-hosted, OFL).
 - Swipe up: history list, last 5, newest first.
-- Audio output: a device dropdown (`POST /api/audio/default`), a volume slider and a mute/unmute button for the default device (`POST /api/audio/volume`). The displayed state follows the confirming `audio` event.
+- Audio output: a rotary volume dial (drag around the ring, or arrow keys; ARIA slider) and a round mute button for the default device (`POST /api/audio/volume`), and an output button that opens a bottom sheet listing the devices (`POST /api/audio/default`). The displayed state follows the confirming `audio` event; the controls stay hidden until the first state arrives and are dimmed while disconnected.
 - Installable as a web app (`manifest.json`, `display: fullscreen`): "Add to Home screen" / "Install app" from the browser menu.
 - Connection indicator: "live" or "disconnected", clearly different from "no new notifications".
 - Keep awake: `navigator.wakeLock.request('screen')`, re-requested on `visibilitychange`. Fallback: Android developer option "Stay awake while charging".

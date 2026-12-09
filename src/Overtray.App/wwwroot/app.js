@@ -23,6 +23,7 @@ const STRINGS = {
     hoursAgo: '{n} h ago',
     announce: 'New notification:',
     newest: 'Newest',
+    muted: 'Muted',
   },
   hu: {
     connecting: 'Kapcsolódás…',
@@ -46,6 +47,7 @@ const STRINGS = {
     hoursAgo: '{n} órája',
     announce: 'Új értesítés:',
     newest: 'Legújabb',
+    muted: 'Némítva',
   },
 };
 
@@ -68,10 +70,17 @@ const historyBar = document.getElementById('history-bar');
 const historyClose = document.getElementById('history-close');
 const historyList = document.getElementById('history-list');
 const audioControls = document.getElementById('audio-controls');
-const deviceSelect = document.getElementById('audio-device');
 const muteButton = document.getElementById('audio-mute');
-const volumeSlider = document.getElementById('audio-volume');
+const muteLabel = muteButton.querySelector('.sr-only');
+const dial = document.getElementById('dial');
+const dialTicks = document.getElementById('dial-ticks');
+const dialPointer = document.getElementById('dial-pointer');
+const dialCaption = document.getElementById('dial-caption');
 const volumeValue = document.getElementById('audio-volume-value');
+const outputOpen = document.getElementById('output-open');
+const outputName = document.getElementById('output-name');
+const outputSheet = document.getElementById('output-sheet');
+const outputList = document.getElementById('output-list');
 const audioUnavailable = document.getElementById('audio-unavailable');
 const audioError = document.getElementById('audio-error');
 const announcer = document.getElementById('announcer');
@@ -93,6 +102,14 @@ let audioErrorTimer = 0;
 let queuedVolume = null;
 let volumeSending = false;
 let volumeHeld = false;
+// Volume shown on the dial, 0–100. While the user turns the dial it leads the PC's value.
+let volumeLevel = 0;
+
+// The dial sweeps 270°, from -135° (0 %) to +135° (100 %); the gap sits at the bottom.
+const DIAL_SWEEP = 270;
+const DIAL_TICKS = 55;
+const TICK_FROM = [59, 130, 246];
+const TICK_TO = [103, 232, 249];
 
 function applyI18n() {
   document.documentElement.lang = lang;
@@ -100,7 +117,8 @@ function applyI18n() {
     element.textContent = t(element.dataset.i18n);
   }
   historyPanel.setAttribute('aria-label', t('history'));
-  volumeSlider.setAttribute('aria-label', t('volume'));
+  dial.setAttribute('aria-label', t('volume'));
+  historyOpen.title = t('history');
 }
 
 function parseJson(data) {
@@ -145,11 +163,8 @@ function buildCard(notification, className) {
   const appName = document.createElement('span');
   appName.className = 'card-app';
   appName.textContent = notification.app ?? '';
-  const time = document.createElement('time');
-  time.className = 'card-time';
-  time.dateTime = notification.time ?? '';
-  time.textContent = formatTime(notification.time);
-  head.append(appName, time);
+  head.append(buildAvatar(notification.app), appName, buildTime(notification.time));
+  tintByApp(card, notification.app);
 
   const lines = document.createElement('div');
   lines.className = 'card-lines';
@@ -161,6 +176,51 @@ function buildCard(notification, className) {
 
   card.append(head, lines);
   return card;
+}
+
+// Each app keeps one hue from a cool blue-to-violet range, so the same app always looks the same.
+function tintByApp(element, app) {
+  let hash = 0;
+  for (const char of String(app ?? '')) hash = (hash * 31 + char.codePointAt(0)) >>> 0;
+  element.style.setProperty('--app-hue', String(175 + (hash % 110)));
+}
+
+function buildAvatar(app) {
+  const avatar = document.createElement('span');
+  avatar.className = 'avatar';
+  avatar.setAttribute('aria-hidden', 'true');
+  avatar.textContent = [...String(app ?? '').trim()][0]?.toUpperCase() ?? '•';
+  return avatar;
+}
+
+function buildTime(value) {
+  const time = document.createElement('time');
+  time.className = 'card-time';
+  time.dateTime = value ?? '';
+  time.textContent = formatTime(value);
+  return time;
+}
+
+// Older notifications: one line, app and first text line.
+function buildRow(notification) {
+  const row = document.createElement('article');
+  row.className = 'row-card';
+  tintByApp(row, notification.app);
+  const lines = Array.isArray(notification.lines) ? notification.lines.map(String) : [];
+  const text = document.createElement('p');
+  text.className = 'row-text';
+  const app = document.createElement('span');
+  app.className = 'card-app';
+  app.textContent = notification.app ?? '';
+  const title = document.createElement('span');
+  title.className = 'row-title';
+  title.textContent = lines[0] ?? '';
+  const rest = document.createElement('span');
+  rest.className = 'row-rest';
+  rest.textContent = lines.slice(1).join(' ');
+  text.append(app, title, rest);
+  row.append(buildAvatar(notification.app), text, buildTime(notification.time));
+  return row;
 }
 
 function announce(notification) {
@@ -183,14 +243,7 @@ function renderLatest(animate) {
   latest.hidden = !notification;
   latest.replaceChildren(...notifications.slice(0, VISIBLE).map((item, index) => {
     const entry = document.createElement('li');
-    const card = buildCard(item, index === 0 ? 'card feed-card newest' : 'card feed-card');
-    if (index === 0) {
-      const badge = document.createElement('span');
-      badge.className = 'newest-badge';
-      badge.textContent = t('newest');
-      card.firstElementChild.insertBefore(badge, card.querySelector('.card-time'));
-    }
-    entry.append(card);
+    entry.append(index === 0 ? buildCard(item, 'card feed-card newest') : buildRow(item));
     return entry;
   }));
   if (notification) {
@@ -240,12 +293,18 @@ function closeHistory(refocus = true) {
   if (refocus) historyOpen.focus({ preventScroll: true });
 }
 
+function deviceName(id) {
+  const device = audio.devices.find((item) => item && item.id === id);
+  return device ? (device.name ?? device.id) : '';
+}
+
 function renderAudio() {
   audioUnavailable.hidden = audio.available;
   audioControls.hidden = !audio.available;
   if (!audio.available) {
     audioSignature = '';
-    deviceSelect.replaceChildren();
+    outputList.replaceChildren();
+    closeOutputSheet(false);
     return;
   }
 
@@ -253,19 +312,123 @@ function renderAudio() {
   const signature = devices.map((device) => `${device.id}\u0000${device.name ?? ''}`).join('\u0001');
   if (signature !== audioSignature) {
     audioSignature = signature;
-    deviceSelect.replaceChildren(...devices.map((device) => new Option(device.name ?? device.id, device.id)));
+    outputList.replaceChildren(...devices.map((device) => {
+      const item = document.createElement('li');
+      const option = document.createElement('button');
+      option.type = 'button';
+      option.className = 'output-option';
+      option.dataset.id = device.id;
+      const mark = document.createElement('span');
+      mark.className = 'output-mark';
+      mark.setAttribute('aria-hidden', 'true');
+      const name = document.createElement('span');
+      name.textContent = device.name ?? device.id;
+      option.append(mark, name);
+      item.append(option);
+      return item;
+    }));
   }
-  if (!pendingAudioId) deviceSelect.value = audio.defaultId ?? '';
-  deviceSelect.disabled = Boolean(pendingAudioId);
+  const shownId = pendingAudioId ?? audio.defaultId;
+  for (const option of outputList.querySelectorAll('.output-option')) {
+    const current = option.dataset.id === shownId;
+    option.classList.toggle('current', current);
+    option.classList.toggle('pending', option.dataset.id === pendingAudioId);
+    option.setAttribute('aria-current', String(current));
+    option.disabled = Boolean(pendingAudioId);
+  }
+  outputName.textContent = deviceName(shownId) || '—';
+  outputOpen.classList.toggle('pending', Boolean(pendingAudioId));
 
   const hasDefault = audio.defaultId !== null;
-  volumeSlider.disabled = !hasDefault;
+  dial.classList.toggle('disabled', !hasDefault);
+  dial.setAttribute('aria-disabled', String(!hasDefault));
   muteButton.disabled = !hasDefault;
-  // While the user drags or a change is in flight, the slider is the source of truth.
-  if (!volumeHeld && !volumeSending) volumeSlider.value = String(Math.round(audio.volume * 100));
-  volumeValue.textContent = `${volumeSlider.value}%`;
-  muteButton.textContent = t(audio.muted ? 'unmute' : 'mute');
+  // While the user turns the dial or a change is in flight, the dial is the source of truth.
+  if (!volumeHeld && !volumeSending) volumeLevel = Math.round(audio.volume * 100);
+  renderDial();
+  muteLabel.textContent = t(audio.muted ? 'unmute' : 'mute');
+  muteButton.setAttribute('aria-pressed', String(audio.muted));
+  muteButton.title = muteLabel.textContent;
   muteButton.classList.toggle('muted', audio.muted);
+  dial.classList.toggle('muted', audio.muted);
+  dialCaption.textContent = t(audio.muted ? 'muted' : 'volume');
+}
+
+function buildDialTicks() {
+  const ticks = [];
+  for (let index = 0; index < DIAL_TICKS; index += 1) {
+    const tick = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    const major = index % 9 === 0 || index === DIAL_TICKS - 1;
+    tick.setAttribute('x1', '100');
+    tick.setAttribute('x2', '100');
+    tick.setAttribute('y1', major ? '4' : '7');
+    tick.setAttribute('y2', '17');
+    const angle = -DIAL_SWEEP / 2 + (DIAL_SWEEP * index) / (DIAL_TICKS - 1);
+    tick.setAttribute('transform', `rotate(${angle.toFixed(2)} 100 100)`);
+    tick.setAttribute('class', major ? 'tick major' : 'tick');
+    ticks.push(tick);
+  }
+  dialTicks.replaceChildren(...ticks);
+}
+
+function tickColor(index) {
+  const mix = index / (DIAL_TICKS - 1);
+  const channel = (from, to) => Math.round(from + (to - from) * mix);
+  return `rgb(${channel(TICK_FROM[0], TICK_TO[0])} ${channel(TICK_FROM[1], TICK_TO[1])} ${channel(TICK_FROM[2], TICK_TO[2])})`;
+}
+
+function renderDial() {
+  const lit = Math.round((volumeLevel / 100) * (DIAL_TICKS - 1));
+  [...dialTicks.children].forEach((tick, index) => {
+    const on = volumeLevel > 0 && index <= lit;
+    tick.classList.toggle('on', on);
+    tick.style.stroke = on ? tickColor(index) : '';
+  });
+  dialPointer.style.transform = `rotate(${(-DIAL_SWEEP / 2 + (DIAL_SWEEP * volumeLevel) / 100).toFixed(1)}deg)`;
+  dial.style.setProperty('--level', String(volumeLevel / 100));
+  volumeValue.textContent = String(volumeLevel);
+  dial.setAttribute('aria-valuenow', String(volumeLevel));
+  dial.setAttribute('aria-valuetext', `${volumeLevel}%`);
+}
+
+function setVolumeLevel(value) {
+  const next = Math.min(100, Math.max(0, Math.round(value)));
+  if (next === volumeLevel) return;
+  volumeLevel = next;
+  renderDial();
+  sendVolume(volumeLevel / 100);
+}
+
+// Angle of a point around the dial centre: 0° at the top, clockwise positive, -180..180.
+function dialAngle(event) {
+  const box = dial.getBoundingClientRect();
+  const dx = event.clientX - (box.left + box.width / 2);
+  const dy = event.clientY - (box.top + box.height / 2);
+  return { angle: (Math.atan2(dx, -dy) * 180) / Math.PI, distance: Math.hypot(dx, dy) / (box.width / 2) };
+}
+
+function levelFromAngle(angle) {
+  const half = DIAL_SWEEP / 2;
+  // In the bottom gap, stick to the end the user came from instead of jumping across.
+  if (angle > half || angle < -half) return volumeLevel >= 50 ? 100 : 0;
+  return ((angle + half) / DIAL_SWEEP) * 100;
+}
+
+function openOutputSheet() {
+  if (!audio.available || outputOpen.disabled) return;
+  app.inert = true;
+  outputSheet.classList.add('open');
+  outputSheet.setAttribute('aria-hidden', 'false');
+  (outputList.querySelector('.output-option.current') ?? outputList.querySelector('.output-option'))?.focus({ preventScroll: true });
+}
+
+function closeOutputSheet(refocus = true) {
+  if (!outputSheet.classList.contains('open')) return false;
+  app.inert = false;
+  outputSheet.classList.remove('open');
+  outputSheet.setAttribute('aria-hidden', 'true');
+  if (refocus) outputOpen.focus({ preventScroll: true });
+  return true;
 }
 
 function showAudioError(key = 'audioError') {
@@ -296,8 +459,9 @@ async function selectDevice(deviceId) {
   try {
     await postJson('/api/audio/default', { deviceId });
     pendingAudioId = null;
-    // Keep showing the chosen device; the confirming audio event re-renders the real default.
-    deviceSelect.disabled = false;
+    // Keep showing the chosen device until the confirming audio event re-renders the real default.
+    audio.defaultId = deviceId;
+    renderAudio();
   } catch {
     pendingAudioId = null;
     showAudioError();
@@ -483,25 +647,60 @@ async function keepAwake() {
 function init() {
   applyI18n();
 
-  deviceSelect.addEventListener('change', () => selectDevice(deviceSelect.value));
+  buildDialTicks();
+  renderDial();
   muteButton.addEventListener('click', toggleMute);
-  volumeSlider.addEventListener('input', () => {
-    volumeValue.textContent = `${volumeSlider.value}%`;
-    sendVolume(Number(volumeSlider.value) / 100);
+
+  dial.addEventListener('pointerdown', (event) => {
+    if (dial.classList.contains('disabled')) return;
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    const { angle, distance } = dialAngle(event);
+    // The centre readout is a dead zone, so a tap there does not jump the volume.
+    if (distance < 0.42) return;
+    event.preventDefault();
+    dial.setPointerCapture(event.pointerId);
+    volumeHeld = true;
+    dial.classList.add('held');
+    setVolumeLevel(levelFromAngle(angle));
   });
-  volumeSlider.addEventListener('pointerdown', () => { volumeHeld = true; });
+  dial.addEventListener('pointermove', (event) => {
+    if (!volumeHeld || !dial.hasPointerCapture(event.pointerId)) return;
+    setVolumeLevel(levelFromAngle(dialAngle(event).angle));
+  });
   const releaseVolume = () => {
     if (!volumeHeld) return;
     volumeHeld = false;
+    dial.classList.remove('held');
     renderAudio();
   };
-  window.addEventListener('pointerup', releaseVolume);
-  window.addEventListener('pointercancel', releaseVolume);
+  dial.addEventListener('pointerup', releaseVolume);
+  dial.addEventListener('pointercancel', releaseVolume);
+  dial.addEventListener('keydown', (event) => {
+    if (dial.classList.contains('disabled')) return;
+    const steps = { ArrowUp: 2, ArrowRight: 2, ArrowDown: -2, ArrowLeft: -2, PageUp: 10, PageDown: -10 };
+    if (event.key in steps) setVolumeLevel(volumeLevel + steps[event.key]);
+    else if (event.key === 'Home') setVolumeLevel(0);
+    else if (event.key === 'End') setVolumeLevel(100);
+    else return;
+    event.preventDefault();
+  });
+
+  outputOpen.addEventListener('click', openOutputSheet);
+  document.getElementById('output-scrim').addEventListener('click', () => closeOutputSheet());
+  outputList.addEventListener('click', (event) => {
+    const option = event.target.closest('.output-option');
+    if (!option || option.disabled) return;
+    selectDevice(option.dataset.id);
+    closeOutputSheet();
+  });
+  trackSwipe(document.getElementById('output-handle').parentElement, (delta) => {
+    if (delta > 60) closeOutputSheet();
+  });
 
   historyOpen.addEventListener('click', openHistory);
   historyClose.addEventListener('click', () => closeHistory());
   document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') closeHistory();
+    if (event.key === 'Escape' && !closeOutputSheet()) closeHistory();
   });
 
   trackSwipe(document.getElementById('stage'), (delta) => {

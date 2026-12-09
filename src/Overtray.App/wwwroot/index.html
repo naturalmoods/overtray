@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="color-scheme" content="dark">
-    <meta name="theme-color" content="#0a0c10">
+    <meta name="theme-color" content="#050913">
     <title>Overtray</title>
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
@@ -13,10 +13,12 @@
     <link rel="icon" href="/icons/icon-192.png">
     <link rel="apple-touch-icon" href="/icons/icon-180.png">
     <link rel="preload" href="fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="style.css?v=3">
+    <link rel="preload" href="fonts/GeistMono-Variable.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="style.css?v=4">
   </head>
   <body>
     <section id="unpaired" class="screen-message" hidden>
+      <span class="message-mark" aria-hidden="true"></span>
       <p class="eyebrow">Overtray</p>
       <h1 data-i18n="notPaired">Not paired</h1>
       <p class="message-body" data-i18n="pairHint">Scan the QR code from the Overtray tray menu (Pair phone).</p>
@@ -26,13 +28,13 @@
       <header class="topbar">
         <span class="brand">Overtray</span>
         <div class="topbar-actions">
-          <button id="history-open" class="history-open" type="button" aria-haspopup="dialog" hidden>
-            <span aria-hidden="true">↑</span>
-            <span data-i18n="history">History</span>
+          <button id="history-open" class="icon-button" type="button" aria-haspopup="dialog" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v4h4M12 7v5l3 2"/></svg>
+            <span class="sr-only" data-i18n="history">History</span>
           </button>
-          <span id="connection" class="connection" data-state="connecting">
+          <span id="connection" class="connection" data-state="connecting" role="status">
             <span class="connection-dot" aria-hidden="true"></span>
-            <span data-i18n="connecting">Connecting…</span>
+            <span class="connection-text" data-i18n="connecting">Connecting…</span>
           </span>
         </div>
       </header>
@@ -44,23 +46,52 @@
           <span class="empty-mark" aria-hidden="true"></span>
           <p id="empty-text" data-i18n="empty">No notifications yet</p>
         </div>
-
       </main>
 
-      <footer class="audio">
-        <label class="audio-title" for="audio-device" data-i18n="audio">Audio output</label>
-        <div id="audio-controls" class="audio-controls">
-          <select id="audio-device" class="audio-select"></select>
-          <div class="volume-row">
-            <button id="audio-mute" class="mute" type="button" data-i18n="mute">Mute</button>
-            <input id="audio-volume" class="volume" type="range" min="0" max="100" step="1" aria-label="Volume">
-            <output id="audio-volume-value" class="volume-value" for="audio-volume"></output>
+      <section class="audio" aria-labelledby="audio-title">
+        <h2 id="audio-title" class="sr-only" data-i18n="audio">Audio output</h2>
+        <div id="audio-controls" class="audio-controls" hidden>
+          <div id="dial" class="dial" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <svg class="dial-ring" viewBox="0 0 200 200" aria-hidden="true">
+              <g id="dial-ticks"></g>
+            </svg>
+            <div class="dial-knob" aria-hidden="true">
+              <span id="dial-pointer" class="dial-pointer"></span>
+            </div>
+            <div class="dial-readout" aria-hidden="true">
+              <output id="audio-volume-value" class="dial-value"></output>
+              <span id="dial-caption" class="dial-caption" data-i18n="volume">Volume</span>
+            </div>
+          </div>
+
+          <div class="audio-row">
+            <button id="output-open" class="output-button" type="button" aria-haspopup="dialog">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4zM16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>
+              <span class="output-text">
+                <span class="output-label" data-i18n="audio">Audio output</span>
+                <span id="output-name" class="output-name"></span>
+              </span>
+              <svg class="output-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>
+            </button>
+            <button id="audio-mute" class="mute" type="button" aria-pressed="false">
+              <svg class="icon-sound" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4zM16.5 8.5a5 5 0 0 1 0 7"/></svg>
+              <svg class="icon-muted" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4zM17 9l5 6M22 9l-5 6"/></svg>
+              <span class="sr-only" data-i18n="mute">Mute</span>
+            </button>
           </div>
         </div>
         <p id="audio-unavailable" class="note" data-i18n="audioUnavailable" hidden></p>
         <p id="audio-error" class="error" role="status" hidden></p>
-      </footer>
+      </section>
+    </div>
 
+    <div id="output-sheet" class="sheet" aria-hidden="true">
+      <div id="output-scrim" class="sheet-scrim"></div>
+      <section class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="output-sheet-title">
+        <span id="output-handle" class="sheet-handle" aria-hidden="true"></span>
+        <h2 id="output-sheet-title" class="sheet-title" data-i18n="audio">Audio output</h2>
+        <ul id="output-list" class="output-list"></ul>
+      </section>
     </div>
 
     <section id="history" class="history" aria-label="History" aria-hidden="true" role="dialog" aria-modal="true">
@@ -73,6 +104,6 @@
 
     <p id="announcer" class="sr-only" aria-live="polite" aria-atomic="true"></p>
 
-    <script src="app.js?v=3" defer></script>
+    <script src="app.js?v=4" defer></script>
   </body>
 </html>
