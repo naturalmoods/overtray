@@ -269,9 +269,10 @@ function renderHistory() {
   if (!notifications.length) closeHistory(false);
 }
 
-// The chain closing, as one continuous motion with no pause anywhere:
-// the halves pull back a little (anticipation, turning yellow) and flow straight into an
-// S-curve slide together (slow start, fastest in the middle, slow landing). From the fastest
+// The chain closing, as one continuous motion with no pause anywhere. From red, the halves
+// first pull back a little (anticipation, turning yellow) and flow straight into an S-curve
+// slide together; from connecting they are already pulled back and yellow, so only the slide
+// plays (slow start, fastest in the middle, slow landing). From the fastest
 // point the link tips onto the diagonal, turns green and the bar grows in, and a green scan
 // line sweeps the screen.
 const JOIN_MS = 1200;
@@ -295,6 +296,8 @@ function playJoin() {
   const fromLeft = startX(left);
   const fromRight = startX(right);
   const fromColor = (getComputedStyle(icon).color.match(/\d+/g) ?? YELLOW).slice(0, 3).map(Number);
+  // Connecting already did the pull back; only from red does the join include it.
+  const anticipate = connection.dataset.state !== 'connecting';
 
   const leftFrames = [];
   const rightFrames = [];
@@ -303,15 +306,16 @@ function playJoin() {
   for (let step = 0; step <= JOIN_STEPS; step += 1) {
     const t = step / JOIN_STEPS;
     const travel = sCurve(t);
-    const back = 0.9 * pullBack(t);
+    const back = anticipate ? 0.9 * pullBack(t) : 0;
     leftFrames.push({ transform: `translateX(${(fromLeft * (1 - travel) - back).toFixed(3)}px)` });
     rightFrames.push({ transform: `translateX(${(fromRight * (1 - travel) + back).toFixed(3)}px)` });
     // The turn starts at the fastest point of the slide and lands with it.
     const turn = sCurve(clamp01((t - 0.45) / 0.55));
-    const warm = clamp01(t / 0.2);
+    const warm = anticipate ? clamp01(t / 0.2) : 1;
     const color = turn > 0 ? mix(YELLOW, GREEN, turn) : mix(fromColor, YELLOW, warm);
     const glow = Math.sin(Math.PI * turn) * 0.9;
     iconFrames.push({
+      opacity: 1,
       transform: `rotate(${(-45 * turn).toFixed(2)}deg)`,
       color: `rgb(${color.join(' ')})`,
       filter: `drop-shadow(0 0 ${(6 * glow).toFixed(2)}px rgba(74, 222, 128, ${glow.toFixed(2)}))`,
@@ -324,11 +328,43 @@ function playJoin() {
   right.animate(rightFrames, timing);
   icon.animate(iconFrames, timing);
   bar.animate(barFrames, timing);
+  playSweep(JOIN_MS * 0.45);
+}
+
+// Green scan line from top to bottom with a soft trail that lingers and fades. Each part of the
+// page grows slightly while the light crosses it and settles back after, so the pop is staggered
+// by where the part sits on the screen.
+const SWEEP_MS = 2600;
+const SWEEP_TRAVEL = 0.6; // share of SWEEP_MS the line takes to cross the screen; the rest is the fade
+
+function playSweep(delay) {
+  const travelMs = SWEEP_MS * SWEEP_TRAVEL;
   document.getElementById('sweep-band').animate([
-    { transform: 'translateY(-28vh)', opacity: 0 },
-    { transform: 'translateY(10vh)', opacity: 1, offset: 0.15 },
-    { transform: 'translateY(100vh)', opacity: 0.6 },
-  ], { duration: 1400, delay: JOIN_MS * 0.45, easing: 'cubic-bezier(0.45, 0, 0.55, 1)' });
+    { offset: 0, transform: 'translateY(-55vh)', opacity: 1 },
+    { offset: SWEEP_TRAVEL, transform: 'translateY(45vh)', opacity: 1, easing: 'cubic-bezier(0.33, 0, 0.2, 1)' },
+    { offset: 1, transform: 'translateY(45vh)', opacity: 0 },
+  ], { duration: SWEEP_MS, delay });
+
+  const height = window.innerHeight;
+  const parts = [
+    ...latest.querySelectorAll(':scope > li:not([hidden])'),
+    document.getElementById('empty'),
+    dial,
+    outputOpen,
+    muteButton,
+    unpaired,
+  ];
+  for (const part of parts) {
+    const box = part.getBoundingClientRect();
+    if (!box.height || part.closest('[hidden]')) continue;
+    const reach = clamp01(box.top / height) * travelMs;
+    const pass = (box.height / height) * travelMs;
+    part.animate([
+      { transform: 'scale(1)' },
+      { transform: `scale(${part === dial ? 1.045 : 1.03})`, offset: 0.4, easing: 'ease-in-out' },
+      { transform: 'scale(1)' },
+    ], { duration: pass + 520, delay: delay + reach - 80, easing: 'ease-out' });
+  }
 }
 
 function setLive(value) {
