@@ -27,7 +27,7 @@
   --muted: #8a9cc2;
   --faint: #55658a;
   --accent: #60a5fa;
-  --accent-2: #67e8f9;
+  --accent-2: #93c5fd;
   --accent-solid: #2563eb;
   --good: #4ade80;
   --bad: #fb7185;
@@ -82,9 +82,7 @@ body {
     calc(var(--page) + env(safe-area-inset-left, 0px));
   overflow: hidden;
   background:
-    radial-gradient(90% 55% at 0% 0%, rgba(37, 99, 235, 0.28), transparent 70%),
-    radial-gradient(80% 50% at 100% 100%, rgba(34, 211, 238, 0.14), transparent 70%),
-    radial-gradient(60% 40% at 100% 30%, rgba(124, 58, 237, 0.12), transparent 70%),
+    radial-gradient(100% 50% at 50% 0%, rgba(37, 99, 235, 0.16), transparent 70%),
     linear-gradient(180deg, var(--bg-deep), var(--bg) 60%);
   color: var(--text);
   font-family: var(--font-sans);
@@ -283,7 +281,6 @@ svg {
 }
 
 .card {
-  --hue: var(--app-hue, 215);
   position: relative;
   display: flex;
   flex-direction: column;
@@ -303,16 +300,15 @@ svg {
 }
 
 .avatar {
-  --hue: var(--app-hue, 215);
   flex: none;
   display: grid;
   place-items: center;
   width: 36px;
   height: 36px;
   border-radius: 12px;
-  background: linear-gradient(145deg, hsl(var(--hue) 85% 62%), hsl(calc(var(--hue) + 30) 80% 42%));
-  box-shadow: 0 6px 18px hsl(var(--hue) 90% 50% / 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.3);
-  color: #fff;
+  border: 1px solid var(--border);
+  background: var(--surface-raised);
+  color: var(--text);
   font-size: 1rem;
   font-weight: 700;
   line-height: 1;
@@ -321,7 +317,7 @@ svg {
 .card-app {
   min-width: 0;
   overflow: hidden;
-  color: hsl(var(--hue, 215) 90% 78%);
+  color: var(--muted);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -352,14 +348,13 @@ svg {
   flex: 1;
   min-height: 0;
   gap: var(--space-4);
-  border-color: hsl(var(--hue) 90% 70% / 0.32);
+  border-color: var(--border-strong);
   background:
-    radial-gradient(120% 90% at 0% 0%, hsl(var(--hue) 90% 55% / 0.28), transparent 60%),
-    radial-gradient(90% 80% at 100% 100%, hsl(calc(var(--hue) + 40) 90% 55% / 0.12), transparent 70%),
-    linear-gradient(160deg, rgba(24, 40, 82, 0.9), rgba(10, 18, 40, 0.92));
+    radial-gradient(120% 80% at 0% 0%, rgba(59, 130, 246, 0.14), transparent 60%),
+    linear-gradient(160deg, rgba(20, 33, 66, 0.92), rgba(10, 18, 40, 0.92));
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.08),
-    0 24px 60px -20px hsl(var(--hue) 90% 50% / 0.45),
+    0 24px 50px -24px rgba(0, 0, 0, 0.8),
     0 2px 0 rgba(0, 0, 0, 0.3);
 }
 
@@ -391,7 +386,6 @@ svg {
 
 /* Older notifications: one line each. */
 .row-card {
-  --hue: var(--app-hue, 215);
   flex: 1;
   display: flex;
   align-items: center;
@@ -463,7 +457,7 @@ svg {
   inset: 0;
   pointer-events: none;
   opacity: 0;
-  background: radial-gradient(130% 90% at 30% 0%, rgba(103, 232, 249, 0.4), rgba(96, 165, 250, 0) 70%);
+  background: radial-gradient(130% 90% at 30% 0%, rgba(96, 165, 250, 0.3), rgba(96, 165, 250, 0) 70%);
 }
 
 .card.flash::after {
@@ -601,16 +595,16 @@ svg {
   background: conic-gradient(
     from 225deg,
     rgba(59, 130, 246, 0.9) 0deg,
-    rgba(103, 232, 249, 0.9) calc(var(--level) * 270deg),
+    rgba(96, 165, 250, 0.9) calc(var(--level) * 270deg),
     transparent calc(var(--level) * 270deg)
   );
   filter: blur(22px);
-  opacity: 0.45;
+  opacity: 0.22;
   transition: opacity 300ms;
 }
 
 .dial.held::before {
-  opacity: 0.7;
+  opacity: 0.4;
 }
 
 .dial-ring {
@@ -682,7 +676,7 @@ svg {
   margin-left: -5.5px;
   border-radius: 50%;
   background: var(--accent-2);
-  box-shadow: 0 0 0 3px rgba(103, 232, 249, 0.18), 0 0 14px rgba(103, 232, 249, 0.9);
+  box-shadow: 0 0 0 3px rgba(147, 197, 253, 0.15), 0 0 8px rgba(147, 197, 253, 0.6);
 }
 
 .dial-readout {
@@ -851,9 +845,8 @@ svg {
 
 .mute.muted {
   border-color: rgba(251, 113, 133, 0.5);
-  background: rgba(251, 113, 133, 0.16);
+  background: rgba(251, 113, 133, 0.1);
   color: var(--bad);
-  box-shadow: 0 0 22px rgba(251, 113, 133, 0.25);
 }
 
 .mute:disabled,
@@ -1004,8 +997,7 @@ svg {
 
 .output-option.current {
   border-color: rgba(96, 165, 250, 0.6);
-  background: linear-gradient(135deg, rgba(37, 99, 235, 0.3), rgba(34, 211, 238, 0.12));
-  box-shadow: 0 10px 30px -12px rgba(37, 99, 235, 0.7);
+  background: rgba(37, 99, 235, 0.18);
 }
 
 .output-option.current .output-mark {
@@ -1018,7 +1010,6 @@ svg {
   inset: 3px;
   border-radius: 50%;
   background: var(--accent-2);
-  box-shadow: 0 0 10px var(--accent-2);
 }
 
 .output-option.pending {

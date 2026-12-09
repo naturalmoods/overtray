@@ -108,8 +108,8 @@ let volumeLevel = 0;
 // The dial sweeps 270°, from -135° (0 %) to +135° (100 %); the gap sits at the bottom.
 const DIAL_SWEEP = 270;
 const DIAL_TICKS = 55;
-const TICK_FROM = [59, 130, 246];
-const TICK_TO = [103, 232, 249];
+const TICK_FROM = [37, 99, 235];
+const TICK_TO = [147, 197, 253];
 
 function applyI18n() {
   document.documentElement.lang = lang;
@@ -164,7 +164,6 @@ function buildCard(notification, className) {
   appName.className = 'card-app';
   appName.textContent = notification.app ?? '';
   head.append(buildAvatar(notification.app), appName, buildTime(notification.time));
-  tintByApp(card, notification.app);
 
   const lines = document.createElement('div');
   lines.className = 'card-lines';
@@ -176,13 +175,6 @@ function buildCard(notification, className) {
 
   card.append(head, lines);
   return card;
-}
-
-// Each app keeps one hue from a cool blue-to-violet range, so the same app always looks the same.
-function tintByApp(element, app) {
-  let hash = 0;
-  for (const char of String(app ?? '')) hash = (hash * 31 + char.codePointAt(0)) >>> 0;
-  element.style.setProperty('--app-hue', String(175 + (hash % 110)));
 }
 
 function buildAvatar(app) {
@@ -205,7 +197,6 @@ function buildTime(value) {
 function buildRow(notification) {
   const row = document.createElement('article');
   row.className = 'row-card';
-  tintByApp(row, notification.app);
   const lines = Array.isArray(notification.lines) ? notification.lines.map(String) : [];
   const text = document.createElement('p');
   text.className = 'row-text';

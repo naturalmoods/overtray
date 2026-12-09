@@ -119,7 +119,7 @@
 
 - `index.html`, `app.js`, `style.css`, no framework, dark theme.
 - On load `GET /api/state`, then `EventSource('/api/events')`. On reconnect the browser sends `Last-Event-ID` automatically.
-- Notifications: the newest as a large card (app, time, text), the next two as one-line rows, each app tinted with its own colour; the newest flashes on arrival, optional vibration (`navigator.vibrate`). Fonts: Geist for text, Geist Mono for uppercase labels and times (both self-hosted, OFL).
+- Notifications: the newest as a large card (app, time, text), the next two as one-line rows, each with the app's initial; the newest flashes on arrival, optional vibration (`navigator.vibrate`). Fonts: Geist for text, Geist Mono for uppercase labels and times (both self-hosted, OFL).
 - Swipe up: history list, last 5, newest first.
 - Audio output: a rotary volume dial (drag around the ring, or arrow keys; ARIA slider) and a round mute button for the default device (`POST /api/audio/volume`), and an output button that opens a bottom sheet listing the devices (`POST /api/audio/default`). The displayed state follows the confirming `audio` event; the controls stay hidden until the first state arrives and are dimmed while disconnected.
 - Installable as a web app (`manifest.json`, `display: fullscreen`): "Add to Home screen" / "Install app" from the browser menu.
