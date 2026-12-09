@@ -26,36 +26,11 @@ const STRINGS = {
     muted: 'Muted',
     reconnect: 'Tap to reconnect',
   },
-  hu: {
-    connecting: 'Kapcsolódás…',
-    live: 'Élő',
-    disconnected: 'Nincs kapcsolat',
-    empty: 'Még nincs értesítés',
-    offline: 'Nincs kapcsolat. Várom a PC-t…',
-    history: 'Előzmények',
-    back: 'Vissza',
-    audio: 'Hangkimenet',
-    audioUnavailable: 'Hangkimenet-váltás nem elérhető',
-    audioError: 'Nem sikerült átváltani a hangkimenetet.',
-    volume: 'Hangerő',
-    volumeError: 'Nem sikerült a hangerőt módosítani.',
-    mute: 'Némítás',
-    unmute: 'Feloldás',
-    notPaired: 'Nincs párosítva',
-    pairHint: 'Olvasd be a QR-kódot az Overtray tálcamenüjéből (Pair phone).',
-    now: 'most',
-    minutesAgo: '{n} perce',
-    hoursAgo: '{n} órája',
-    announce: 'Új értesítés:',
-    newest: 'Legújabb',
-    muted: 'Némítva',
-    reconnect: 'Koppints az újracsatlakozáshoz',
-  },
 };
 
-const lang = (navigator.language || '').toLowerCase().startsWith('hu') ? 'hu' : 'en';
-const locale = lang === 'hu' ? 'hu-HU' : 'en-US';
-const strings = STRINGS[lang];
+const lang = 'en';
+const locale = 'en-US';
+const strings = STRINGS.en;
 const VISIBLE = 3;
 const t = (key) => strings[key] ?? STRINGS.en[key] ?? key;
 

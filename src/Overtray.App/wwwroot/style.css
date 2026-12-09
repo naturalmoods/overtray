@@ -975,9 +975,9 @@ body[data-link='live'] .link-screen {
   align-items: center;
   justify-content: center;
   gap: 5px;
-  /* Fixed width that fits the longest label (NÉMÍTÁS), so muting never shifts the
+  /* Fixed width that fits the longer label (MUTED), so muting never shifts the
      output button beside it. */
-  width: 4.75rem;
+  width: 4.25rem;
   height: var(--control-height);
   padding: 0;
   border-radius: var(--radius-control);

@@ -7,16 +7,10 @@ const STRINGS = {
     missing: 'No pairing code. Create a new QR code on the PC.',
     failed: 'Pairing failed or the code expired. Create a new QR code on the PC.',
   },
-  hu: {
-    title: 'Telefon párosítása',
-    pairing: 'Párosítás…',
-    missing: 'Nincs párosítási kód. Készíts új QR-kódot a PC-n.',
-    failed: 'A párosítás nem sikerült, vagy a kód lejárt. Készíts új QR-kódot a PC-n.',
-  },
 };
 
-const lang = (navigator.language || '').toLowerCase().startsWith('hu') ? 'hu' : 'en';
-const strings = STRINGS[lang];
+const lang = 'en';
+const strings = STRINGS.en;
 const status = document.getElementById('pair-status');
 
 document.documentElement.lang = lang;

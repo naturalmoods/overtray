@@ -31,7 +31,7 @@
 | Packaging | MSIX (`makeappx`, `signtool`) | The notification-listener API requires package identity. |
 | Reused code | PhoneBox (MIT): audio-output switching, event-queue pattern, data-handling principle | See section 11. |
 | Fallback HTTPS path | Own subdomain pointing to the PC's LAN IP, Let's Encrypt via DNS-01 | If running the Tailscale VPN on the phone is a problem. |
-| Repository language | English everywhere (code, comments, docs, issues), README in English and Hungarian | Open-source project. |
+| Repository language | English everywhere (code, comments, docs, issues), README in English | Open-source project. |
 | License | MIT | Compatible with PhoneBox, NAudio and QRCoder (all MIT). |
 
 ## 3. Architecture
@@ -128,7 +128,7 @@
 - Installable as a web app (`manifest.json`, `display: fullscreen`): "Add to Home screen" / "Install app" from the browser menu.
 - Connection indicator: "live" or "disconnected", clearly different from "no new notifications".
 - Keep awake: `navigator.wakeLock.request('screen')`, re-requested on `visibilitychange`. Fallback: Android developer option "Stay awake while charging".
-- UI language: English by default, Hungarian via `navigator.language`. Strings in one small dictionary in `app.js`.
+- UI language: English only. Strings in one small dictionary in `app.js`.
 
 ## 5. API
 
@@ -259,8 +259,7 @@ overtray/
 ├─ SECURITY.md
 ├─ THIRD-PARTY-NOTICES.md        # PhoneBox, NAudio, QRCoder licenses
 ├─ LICENSE                       # MIT
-├─ README.md                     # English, links to README.hu.md
-└─ README.hu.md                  # Hungarian, links back to README.md
+└─ README.md                     # English
 ```
 
 Why `Core` and `App` are split: most of the logic (event queue, de-duplication, pairing) can be developed and tested without Windows, on a Linux dev machine and a Linux CI runner. `App` is only the thin Windows layer.
@@ -287,7 +286,6 @@ Why `Core` and `App` are split: most of the logic (event queue, de-duplication, 
   </Dependencies>
   <Resources>
     <Resource Language="en-us" />
-    <Resource Language="hu-hu" />
   </Resources>
 
   <Applications>
@@ -524,4 +522,4 @@ A self-signed certificate is fine for the maintainer, but every user would have 
 3. **Core:** `EventQueue`, `NotificationDedup`, `BurstLimiter`, `PairingCodes`, `SessionStore` with tests.
 4. **App:** WebHost, SSE, phone page, tray menu, pairing.
 5. **CI/CD:** `ci.yml` from step 1, `release.yml` with the first installable build.
-6. **Acceptance tests** as listed on the Notion page, then `README.md` and `README.hu.md` with screenshots.
+6. **Acceptance tests** as listed on the Notion page, then `README.md` with screenshots.
