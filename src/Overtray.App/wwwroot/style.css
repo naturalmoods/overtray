@@ -106,6 +106,51 @@ svg {
   stroke-linejoin: round;
 }
 
+/* The page only shows while connected; otherwise the connection screen with the big link. */
+#app {
+  transition: opacity 320ms ease-out;
+}
+
+body:not([data-link='live']) #app {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 320ms ease-out, visibility 0s linear 320ms;
+}
+
+.link-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 15;
+  display: grid;
+  place-items: center;
+  animation: fade-in 420ms ease-out;
+}
+
+body[data-link='live'] .link-screen {
+  visibility: hidden;
+  pointer-events: none;
+  /* Stay up while the join plays; app.js fades it out (revealApp). */
+  transition: visibility 0s linear 1600ms;
+}
+
+.connection.connection-big {
+  width: 180px;
+  height: 180px;
+}
+
+.connection.connection-big .connection-icon {
+  width: 128px;
+  height: 128px;
+  stroke-width: 1.6;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
 #app {
   display: flex;
   flex-direction: column;

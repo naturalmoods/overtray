@@ -62,6 +62,9 @@ const t = (key) => strings[key] ?? STRINGS.en[key] ?? key;
 const app = document.getElementById('app');
 const unpaired = document.getElementById('unpaired');
 const connection = document.getElementById('connection');
+const linkScreen = document.getElementById('link-screen');
+const linkBig = document.getElementById('link-big');
+const linkBigText = linkBig.querySelector('.sr-only');
 const connectionText = connection.lastElementChild;
 const empty = document.getElementById('empty');
 const emptyText = document.getElementById('empty-text');
@@ -245,6 +248,7 @@ function renderLatest(animate) {
   }
   empty.hidden = Boolean(notification);
   fitLatest();
+  revealParts([...latest.children]);
   // History only adds something once there are more notifications than the stage shows.
   historyOpen.hidden = notifications.length <= VISIBLE;
 }
@@ -288,7 +292,7 @@ const mix = (from, to, k) => from.map((value, index) => Math.round(value + (to[i
 
 function playJoin() {
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const icon = connection.querySelector('.connection-icon');
+  const icon = linkBig.querySelector('.connection-icon');
   const left = icon.querySelector('.link-left');
   const right = icon.querySelector('.link-right');
   const bar = icon.querySelector('.link-bar');
@@ -297,7 +301,7 @@ function playJoin() {
   const fromRight = startX(right);
   const fromColor = (getComputedStyle(icon).color.match(/\d+/g) ?? YELLOW).slice(0, 3).map(Number);
   // Connecting already did the pull back; only from red does the join include it.
-  const anticipate = connection.dataset.state !== 'connecting';
+  const anticipate = linkBig.dataset.state !== 'connecting';
 
   const leftFrames = [];
   const rightFrames = [];
@@ -328,54 +332,91 @@ function playJoin() {
   right.animate(rightFrames, timing);
   icon.animate(iconFrames, timing);
   bar.animate(barFrames, timing);
-  playSweep(JOIN_MS * 0.45);
 }
 
-// Green scan line from top to bottom with a soft trail that lingers and fades. Each part of the
-// page grows slightly while the light crosses it and settles back after, so the pop is staggered
-// by where the part sits on the screen.
+// After the join: the connection screen fades away, a green scan line runs top to bottom with a
+// soft trail that lingers and fades, and each part of the page fades in and scales up as the
+// light reaches it, staggered by where it sits on the screen.
 const SWEEP_MS = 2600;
 const SWEEP_TRAVEL = 0.6; // share of SWEEP_MS the line takes to cross the screen; the rest is the fade
+const REVEAL_EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
 
-function playSweep(delay) {
+// When the sweep line started (performance.now() time); parts drawn while it runs, such as the
+// cards rebuilt by the first state refresh, still wait for the light.
+let revealSweepAt = -Infinity;
+
+function revealParts(parts) {
   const travelMs = SWEEP_MS * SWEEP_TRAVEL;
+  const now = performance.now();
+  if (now > revealSweepAt + travelMs + 800) return;
+  const height = window.innerHeight;
+  for (const part of parts) {
+    if (!part || part.closest('[hidden]')) continue;
+    const box = part.getBoundingClientRect();
+    if (!box.height) continue;
+    const reach = clamp01(box.top / height) * travelMs;
+    part.animate([
+      { opacity: 0, transform: 'scale(0.92)' },
+      { opacity: 1, transform: 'scale(1)' },
+    ], { duration: 800, delay: revealSweepAt + reach - 60 - now, easing: REVEAL_EASE, fill: 'backwards' });
+  }
+}
+
+function revealApp() {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const start = JOIN_MS * 0.85;
+  const travelMs = SWEEP_MS * SWEEP_TRAVEL;
+  linkScreen.animate([
+    { opacity: 1, transform: 'scale(1)' },
+    { opacity: 0, transform: 'scale(1.06)' },
+  ], { duration: 520, delay: JOIN_MS * 0.8, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', fill: 'both' });
   document.getElementById('sweep-band').animate([
     { offset: 0, transform: 'translateY(-55vh)', opacity: 1 },
     { offset: SWEEP_TRAVEL, transform: 'translateY(45vh)', opacity: 1, easing: 'cubic-bezier(0.33, 0, 0.2, 1)' },
     { offset: 1, transform: 'translateY(45vh)', opacity: 0 },
-  ], { duration: SWEEP_MS, delay });
+  ], { duration: SWEEP_MS, delay: start });
 
-  const height = window.innerHeight;
-  const parts = [
-    ...latest.querySelectorAll(':scope > li:not([hidden])'),
+  revealSweepAt = performance.now() + start;
+  revealParts([
+    document.querySelector('.topbar'),
+    ...latest.children,
     document.getElementById('empty'),
     dial,
     outputOpen,
     muteButton,
-    unpaired,
-  ];
-  for (const part of parts) {
-    const box = part.getBoundingClientRect();
-    if (!box.height || part.closest('[hidden]')) continue;
-    const reach = clamp01(box.top / height) * travelMs;
-    const pass = (box.height / height) * travelMs;
-    part.animate([
-      { transform: 'scale(1)' },
-      { transform: `scale(${part === dial ? 1.045 : 1.03})`, offset: 0.4, easing: 'ease-in-out' },
-      { transform: 'scale(1)' },
-    ], { duration: pass + 520, delay: delay + reach - 80, easing: 'ease-out' });
+    audioUnavailable,
+  ]);
+}
+
+// One state for both link icons (the big one on the connection screen, the small one in the
+// top bar) and for the page: the page only shows while live.
+function setLinkState(state) {
+  const text = t({ live: 'live', down: 'disconnected', connecting: 'connecting' }[state]);
+  for (const button of [connection, linkBig]) {
+    button.dataset.state = state;
+    // Only a lost connection is tappable: it retries right away instead of waiting for the backoff.
+    button.setAttribute('aria-disabled', String(state === 'live'));
+    button.title = state === 'down' ? t('reconnect') : '';
   }
+  connectionText.textContent = text;
+  linkBigText.textContent = text;
+  document.body.dataset.link = state;
 }
 
 function setLive(value) {
   const joined = value && !live;
+  const wasLive = live;
   live = value;
-  if (joined) playJoin();
-  connection.dataset.state = value ? 'live' : 'down';
-  connectionText.textContent = value ? t('live') : t('disconnected');
-  // Only a lost connection is tappable: it retries right away instead of waiting for the backoff.
-  connection.setAttribute('aria-disabled', String(value));
-  connection.title = value ? '' : t('reconnect');
+  if (joined) {
+    playJoin();
+    revealApp();
+  } else if (!value && wasLive) {
+    closeOutputSheet(false);
+    closeHistory(false);
+    linkScreen.getAnimations().forEach((animation) => animation.cancel());
+    linkScreen.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, easing: 'ease-out' });
+  }
+  setLinkState(value ? 'live' : 'down');
   if (!notifications.length) emptyText.textContent = value ? t('empty') : t('offline');
 }
 
@@ -635,6 +676,7 @@ function showUnpaired() {
   }
   closeHistory(false);
   app.hidden = true;
+  linkScreen.hidden = true;
   unpaired.hidden = false;
 }
 
@@ -685,8 +727,7 @@ function reconnectNow() {
     source.close();
     source = null;
   }
-  connection.dataset.state = 'connecting';
-  connectionText.textContent = t('connecting');
+  setLinkState('connecting');
   refresh().then(() => {
     if (!stopped) connectEvents();
   });
@@ -819,6 +860,7 @@ function init() {
   });
 
   connection.addEventListener('click', reconnectNow);
+  linkBig.addEventListener('click', reconnectNow);
   historyOpen.addEventListener('click', openHistory);
   historyClose.addEventListener('click', () => closeHistory());
   document.addEventListener('keydown', (event) => {

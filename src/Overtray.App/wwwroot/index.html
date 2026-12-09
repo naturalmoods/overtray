@@ -16,12 +16,24 @@
     <link rel="preload" href="fonts/GeistMono-Variable.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="style.css?v=4">
   </head>
-  <body>
+  <body data-link="connecting">
     <section id="unpaired" class="screen-message" hidden>
       <span class="message-mark" aria-hidden="true"></span>
       <p class="eyebrow">Overtray</p>
       <h1 data-i18n="notPaired">Not paired</h1>
       <p class="message-body" data-i18n="pairHint">Scan the QR code from the Overtray tray menu (Pair phone).</p>
+    </section>
+
+    <section id="link-screen" class="link-screen">
+      <button id="link-big" class="connection connection-big" type="button" data-state="connecting">
+    <svg class="connection-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path class="link-left" d="M9.5 7.5H7.5a4.5 4.5 0 0 0 0 9h2"/>
+          <path class="link-right" d="M14.5 7.5h2a4.5 4.5 0 0 1 0 9h-2"/>
+          <path class="link-bar" d="M8.5 12h7"/>
+          <path class="link-spark" d="M12 4.5v2M12 17.5v2"/>
+        </svg>
+        <span class="sr-only" data-i18n="connecting">Connecting…</span>
+      </button>
     </section>
 
     <div id="app">
