@@ -121,6 +121,7 @@
 - On load `GET /api/state`, then `EventSource('/api/events')`. On reconnect the browser sends `Last-Event-ID` automatically.
 - Notifications: the newest as a large card (app, time, text), the next two as rows with the app name and time above one line of text; the newest flashes on arrival, optional vibration (`navigator.vibrate`). Fonts: Geist for text, Geist Mono for uppercase labels and times (both self-hosted, OFL).
 - Swipe up: history list, last 5, newest first.
+- Top bar: a link icon shows the connection (grey link when live, pulsing yellow while connecting, red broken link when lost). Tapping it while not live reconnects at once instead of waiting for the backoff. The history button sits at the right edge.
 - Audio output: a rotary volume dial (drag around the ring, or arrow keys; ARIA slider) and a round mute button for the default device (`POST /api/audio/volume`), and an output button that opens a bottom sheet listing the devices (`POST /api/audio/default`). The displayed state follows the confirming `audio` event; the controls stay hidden until the first state arrives and are dimmed while disconnected.
 - Installable as a web app (`manifest.json`, `display: fullscreen`): "Add to Home screen" / "Install app" from the browser menu.
 - Connection indicator: "live" or "disconnected", clearly different from "no new notifications".

@@ -24,6 +24,7 @@ const STRINGS = {
     announce: 'New notification:',
     newest: 'Newest',
     muted: 'Muted',
+    reconnect: 'Tap to reconnect',
   },
   hu: {
     connecting: 'Kapcsolódás…',
@@ -48,6 +49,7 @@ const STRINGS = {
     announce: 'Új értesítés:',
     newest: 'Legújabb',
     muted: 'Némítva',
+    reconnect: 'Koppints az újracsatlakozáshoz',
   },
 };
 
@@ -259,6 +261,9 @@ function setLive(value) {
   live = value;
   connection.dataset.state = value ? 'live' : 'down';
   connectionText.textContent = value ? t('live') : t('disconnected');
+  // Only a lost connection is tappable: it retries right away instead of waiting for the backoff.
+  connection.setAttribute('aria-disabled', String(value));
+  connection.title = value ? '' : t('reconnect');
   if (!notifications.length) emptyText.textContent = value ? t('empty') : t('offline');
 }
 
@@ -558,6 +563,23 @@ function scheduleReconnect() {
   reconnectDelay = Math.min(reconnectDelay * 2, 30_000);
 }
 
+// Tap on the connection icon: drop any waiting retry and connect now.
+function reconnectNow() {
+  if (stopped || live) return;
+  clearTimeout(reconnectTimer);
+  reconnectTimer = 0;
+  reconnectDelay = 2000;
+  if (source) {
+    source.close();
+    source = null;
+  }
+  connection.dataset.state = 'connecting';
+  connectionText.textContent = t('connecting');
+  refresh().then(() => {
+    if (!stopped) connectEvents();
+  });
+}
+
 function connectEvents() {
   if (stopped || source) return;
   const stream = new EventSource('/api/events');
@@ -683,6 +705,7 @@ function init() {
     if (delta > 60) closeOutputSheet();
   });
 
+  connection.addEventListener('click', reconnectNow);
   historyOpen.addEventListener('click', openHistory);
   historyClose.addEventListener('click', () => closeHistory());
   document.addEventListener('keydown', (event) => {
