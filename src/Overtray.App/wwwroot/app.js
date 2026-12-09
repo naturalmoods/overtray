@@ -273,21 +273,24 @@ function renderHistory() {
   if (!notifications.length) closeHistory(false);
 }
 
-// The chain closing, in clear steps. Connecting already has the halves pulled back, yellow and
-// softly pulsing. On connect they slide fast into each other on a sharp S-curve; once they meet
-// the link turns onto the diagonal on its own S-curve, going green as the bar fills in. From red
-// (no connecting step) the halves first pull back, turn yellow and wait a beat.
-const PULL_MS = 260;
-const WAIT_MS = 220;
-const SLIDE_MS = 380;
-const TURN_MS = 480;
-const SLIDE_EASE = 'cubic-bezier(0.75, 0, 0.25, 1)';
-const TURN_EASE = 'cubic-bezier(0.65, 0, 0.35, 1)';
+// The chain closing. Connecting is the only slow part: the halves wait pulled back, drifting
+// and pulsing. On connect everything is quick and overlapping, with no pause between steps:
+// the halves slide fast into each other, the turn onto the diagonal (going green, the bar filling
+// in) starts while they are still sliding, and the shrink and the light start while it turns.
+// From red the halves first snap back and turn yellow, flowing straight into the slide.
+const PULL_MS = 200;
+const SLIDE_MS = 320;
+const TURN_AT = 0.55; // share of the slide after which the turn starts
+const TURN_MS = 400;
+const SHRINK_AT_TURN = 0.45; // share of the turn after which the shrink starts
+const SLIDE_EASE = 'cubic-bezier(0.7, 0, 0.3, 1)';
+const TURN_EASE = 'cubic-bezier(0.6, 0, 0.4, 1)';
 const PULLED = 4;
 
 const clamp01 = (t) => Math.min(1, Math.max(0, t));
 
-// Plays the join on the big link and returns how long it takes, in ms (0 with reduced motion).
+// Plays the join on the big link and returns when the shrink should start, in ms
+// (0 with reduced motion).
 function playJoin() {
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return 0;
   const icon = linkBig.querySelector('.connection-icon');
@@ -298,52 +301,52 @@ function playJoin() {
   const startX = (part) => new DOMMatrix(getComputedStyle(part).transform).m41;
   const fromColor = getComputedStyle(icon).color;
   const fromRed = linkBig.dataset.state !== 'connecting';
-  const pre = fromRed ? PULL_MS + WAIT_MS : 0;
-  const total = pre + SLIDE_MS + TURN_MS;
-  const at = (ms) => ms / total;
-  const timing = { duration: total, fill: 'backwards' };
+  const slideAt = fromRed ? PULL_MS * 0.75 : 0;
+  const turnAt = slideAt + SLIDE_MS * TURN_AT;
 
-  // From connecting the slide starts wherever the drift is, so nothing jumps.
-  const half = (part, sign) => part.animate([
-    { offset: 0, transform: `translateX(${startX(part)}px)`, easing: fromRed ? 'cubic-bezier(0.22, 1, 0.36, 1)' : SLIDE_EASE },
-    ...(fromRed ? [
-      { offset: at(PULL_MS), transform: `translateX(${sign * PULLED}px)` },
-      { offset: at(pre), transform: `translateX(${sign * PULLED}px)`, easing: SLIDE_EASE },
-    ] : []),
-    { offset: at(pre + SLIDE_MS), transform: 'translateX(0px)' },
-    { offset: 1, transform: 'translateX(0px)' },
-  ], timing);
-  half(left, -1);
-  half(right, 1);
+  for (const [part, sign] of [[left, -1], [right, 1]]) {
+    const from = startX(part);
+    if (fromRed) {
+      // Snap back, already speeding up into the slide at the end.
+      part.animate([
+        { transform: `translateX(${from}px)` },
+        { transform: `translateX(${sign * PULLED}px)` },
+      ], { duration: slideAt, easing: 'cubic-bezier(0.3, 0.6, 0.6, 1)' });
+    }
+    part.animate([
+      { transform: `translateX(${fromRed ? sign * PULLED : from}px)` },
+      { transform: 'translateX(0px)' },
+    ], { duration: SLIDE_MS, delay: slideAt, easing: SLIDE_EASE, fill: 'backwards' });
+  }
 
+  if (fromRed) {
+    icon.animate([{ color: fromColor }, { color: '#fbbf24' }], { duration: slideAt, fill: 'forwards' });
+    spark.animate([{ opacity: 1 }, { opacity: 0 }], { duration: slideAt });
+  }
+  if (!fromRed) icon.animate([{ color: '#fbbf24' }, { color: '#fbbf24' }], { duration: turnAt });
   icon.animate([
-    { offset: 0, transform: 'rotate(0deg)', color: fromColor, opacity: 1, filter: 'none' },
-    { offset: at(fromRed ? PULL_MS : 0), transform: 'rotate(0deg)', color: '#fbbf24', opacity: 1, filter: 'none' },
-    { offset: at(pre + SLIDE_MS), transform: 'rotate(0deg)', color: '#fbbf24', opacity: 1, filter: 'none', easing: TURN_EASE },
-    { offset: 1, transform: 'rotate(-45deg)', color: '#4ade80', opacity: 1, filter: 'drop-shadow(0 0 8px rgba(74, 222, 128, 0.7))' },
-  ], timing);
-
+    { transform: 'rotate(0deg)', filter: 'drop-shadow(0 0 0 rgba(74, 222, 128, 0))' },
+    { transform: 'rotate(-45deg)', filter: 'drop-shadow(0 0 8px rgba(74, 222, 128, 0.7))' },
+  ], { duration: TURN_MS, delay: turnAt, easing: TURN_EASE, fill: 'both' });
+  icon.animate([{ color: '#fbbf24' }, { color: '#4ade80' }], { duration: TURN_MS, delay: turnAt, easing: TURN_EASE, fill: 'forwards' });
   bar.animate([
-    { offset: 0, opacity: 0, transform: 'scaleX(0)' },
-    { offset: at(pre + SLIDE_MS * 0.8), opacity: 0, transform: 'scaleX(0)', easing: TURN_EASE },
-    { offset: at(pre + SLIDE_MS + TURN_MS * 0.7), opacity: 1, transform: 'scaleX(1)' },
-    { offset: 1, opacity: 1, transform: 'scaleX(1)' },
-  ], timing);
-  spark.animate([{ opacity: getComputedStyle(spark).opacity }, { opacity: 0 }], { duration: PULL_MS });
-  return total;
+    { opacity: 0, transform: 'scaleX(0)' },
+    { opacity: 1, transform: 'scaleX(1)' },
+  ], { duration: TURN_MS * 0.7, delay: turnAt - 40, easing: 'cubic-bezier(0.2, 0.9, 0.3, 1)', fill: 'backwards' });
+  return turnAt + TURN_MS * SHRINK_AT_TURN;
 }
 
 // After the join: as the link turns green it shrinks away (slow start, fast end). From that point
 // a ring of green light grows out of the middle as a soft circle, slowing as
 // it reaches the edges, its soft trail lingering and fading. Each part of the page fades in and
 // scales up when the ring reaches it.
-const SHRINK_MS = 520;
-const RING_MS = 1500; // time for the ring's edge to grow to its full size
+const SHRINK_MS = 440;
+const RING_MS = 1100; // time for the light to grow to its full size
 const RING_FADE_MS = 900;
 const RING_STEPS = 30;
 const REVEAL_EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
-const ringGrow = (t) => 1 - (1 - t) ** 3; // fast out of the middle, easing into the edges
-const ringTimeFor = (size) => 1 - Math.cbrt(1 - clamp01(size)); // inverse of ringGrow
+const ringGrow = (t) => 1 - (1 - t) ** 2; // quick out of the middle, a light ease at the edges
+const ringTimeFor = (size) => 1 - Math.sqrt(1 - clamp01(size)); // inverse of ringGrow
 
 // When the ring started (performance.now() time); parts drawn while it grows, such as the cards
 // rebuilt by the first state refresh, still wait for it.
@@ -379,10 +382,10 @@ function revealParts(parts) {
   }
 }
 
-function revealApp(joinMs) {
+function revealApp(shrinkAt) {
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const shrinkAt = joinMs + 60;
-  const ringStart = shrinkAt + SHRINK_MS * 0.85;
+  // The light starts while the link is still shrinking.
+  const ringStart = shrinkAt + SHRINK_MS * 0.5;
   sizeRing();
   linkScreen.animate([
     { transform: 'scale(1)', opacity: 1 },
@@ -415,6 +418,10 @@ function revealApp(joinMs) {
 // One state for both link icons (the big one on the connection screen, the small one in the
 // top bar) and for the page: the page only shows while live.
 function setLinkState(state) {
+  // Leftover join and reveal animations (some hold their end state) must not cover the new state.
+  if (state !== 'live') {
+    for (const animation of linkBig.getAnimations({ subtree: true })) animation.cancel();
+  }
   const text = t({ live: 'live', down: 'disconnected', connecting: 'connecting' }[state]);
   for (const button of [connection, linkBig]) {
     button.dataset.state = state;
