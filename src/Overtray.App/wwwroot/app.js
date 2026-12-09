@@ -355,30 +355,43 @@ let revealRingAt = -Infinity;
 let ringRadius = 1;
 
 function sizeRing() {
-  ringRadius = Math.hypot(window.innerWidth / 2, window.innerHeight / 2) * 1.08;
+  // The soft edge must clear the corners before the mask is dropped.
+  ringRadius = Math.hypot(window.innerWidth / 2, window.innerHeight / 2) + REVEAL_FEATHER;
   const ring = document.getElementById('sweep-ring');
   ring.style.width = `${2 * ringRadius}px`;
   ring.style.height = `${2 * ringRadius}px`;
   ring.style.margin = `${-ringRadius}px 0 0 ${-ringRadius}px`;
 }
 
+const REVEAL_FEATHER = 110; // px of soft edge on the circular mask
+const REVEAL_GAP = 70; // ms at least between two parts sliding in
+
 function revealParts(parts) {
   const now = performance.now();
   if (now > revealRingAt + RING_MS + 800) return;
   const halfWidth = window.innerWidth / 2;
   const halfHeight = window.innerHeight / 2;
+  const timed = [];
   for (const part of parts) {
     if (!part || part.closest('[hidden]')) continue;
     const box = part.getBoundingClientRect();
     if (!box.height) continue;
-    // How far out the ring must have grown to reach the part's centre (0 middle, 1 full size).
+    // When the circle's soft edge reaches the part's centre.
     const centreX = box.left + box.width / 2 - halfWidth;
     const centreY = box.top + box.height / 2 - halfHeight;
-    const reach = ringTimeFor(Math.hypot(centreX, centreY) / ringRadius) * RING_MS;
-    part.animate([
-      { opacity: 0, transform: 'scale(0.92)' },
-      { opacity: 1, transform: 'scale(1)' },
-    ], { duration: 800, delay: revealRingAt + reach + 70 - now, easing: REVEAL_EASE, fill: 'backwards' });
+    const distance = Math.hypot(centreX, centreY) + REVEAL_FEATHER * 0.5;
+    timed.push({ part, reach: ringTimeFor(distance / ringRadius) * RING_MS });
+  }
+  // Staggered: in the order the circle reaches them, never two at once.
+  timed.sort((a, b) => a.reach - b.reach);
+  let last = -Infinity;
+  for (const item of timed) {
+    const reach = Math.max(item.reach, last + REVEAL_GAP);
+    last = reach;
+    item.part.animate([
+      { opacity: 0, transform: 'translateY(22px)' },
+      { opacity: 1, transform: 'translateY(0)' },
+    ], { duration: 650, delay: revealRingAt + reach - now, easing: REVEAL_EASE, fill: 'backwards' });
   }
 }
 
@@ -393,15 +406,24 @@ function revealApp(shrinkAt) {
     { transform: 'scale(0)', opacity: 0 },
   ], { duration: SHRINK_MS, delay: shrinkAt, easing: 'cubic-bezier(0.55, 0, 1, 0.45)', fill: 'both' });
 
+  // The same growth drives the green glow and the page's circular mask, so the glow sits on the
+  // mask's soft edge.
   const total = RING_MS + RING_FADE_MS;
-  const frames = [];
+  const glow = [];
+  const mask = [];
   for (let step = 0; step <= RING_STEPS; step += 1) {
     const t = step / RING_STEPS;
-    frames.push({ offset: (t * RING_MS) / total, transform: `scale(${ringGrow(t).toFixed(4)})`, opacity: 1 });
+    const grow = ringGrow(t);
+    glow.push({ offset: (t * RING_MS) / total, transform: `scale(${grow.toFixed(4)})`, opacity: 1 });
+    mask.push({ '--reveal-r': `${(grow * ringRadius).toFixed(1)}px` });
   }
-  frames.push({ offset: 1, transform: 'scale(1)', opacity: 0, easing: 'ease-out' });
-  frames[frames.length - 2].easing = 'ease-out';
-  document.getElementById('sweep-ring').animate(frames, { duration: total, delay: ringStart });
+  glow.push({ offset: 1, transform: 'scale(1)', opacity: 0, easing: 'ease-out' });
+  glow[glow.length - 2].easing = 'ease-out';
+  document.getElementById('sweep-ring').animate(glow, { duration: total, delay: ringStart });
+  app.style.setProperty('--reveal-feather', `${REVEAL_FEATHER}px`);
+  app.classList.add('revealing');
+  const masking = app.animate(mask, { duration: RING_MS, delay: ringStart, fill: 'backwards' });
+  masking.finished.then(() => app.classList.remove('revealing'), () => {});
 
   revealRingAt = performance.now() + ringStart;
   revealParts([
@@ -421,6 +443,8 @@ function setLinkState(state) {
   // Leftover join and reveal animations (some hold their end state) must not cover the new state.
   if (state !== 'live') {
     for (const animation of linkBig.getAnimations({ subtree: true })) animation.cancel();
+    for (const animation of app.getAnimations()) animation.cancel();
+    app.classList.remove('revealing');
   }
   const text = t({ live: 'live', down: 'disconnected', connecting: 'connecting' }[state]);
   for (const button of [connection, linkBig]) {
