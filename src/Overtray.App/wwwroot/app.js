@@ -334,49 +334,80 @@ function playJoin() {
   bar.animate(barFrames, timing);
 }
 
-// After the join: the connection screen fades away, a green scan line runs top to bottom with a
-// soft trail that lingers and fades, and each part of the page fades in and scales up as the
-// light reaches it, staggered by where it sits on the screen.
-const SWEEP_MS = 2600;
-const SWEEP_TRAVEL = 0.6; // share of SWEEP_MS the line takes to cross the screen; the rest is the fade
+// After the join: as the link turns green it shrinks away (slow start, fast end). From that point
+// a ring of green light grows out of the middle as an ellipse shaped like the screen, slowing as
+// it reaches the edges, its soft trail lingering and fading. Each part of the page fades in and
+// scales up when the ring reaches it.
+const SHRINK_AT = JOIN_MS * 0.62;
+const SHRINK_MS = 520;
+const RING_MS = 1500; // time for the ring's edge to grow to its full size
+const RING_FADE_MS = 900;
+const RING_STEPS = 30;
+const RING_ASPECT = 1.35; // the ellipse is this much taller than wide (wider than tall in landscape)
 const REVEAL_EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
+const ringGrow = (t) => 1 - (1 - t) ** 3; // fast out of the middle, easing into the edges
+const ringTimeFor = (size) => 1 - Math.cbrt(1 - clamp01(size)); // inverse of ringGrow
 
-// When the sweep line started (performance.now() time); parts drawn while it runs, such as the
-// cards rebuilt by the first state refresh, still wait for the light.
-let revealSweepAt = -Infinity;
+// When the ring started (performance.now() time); parts drawn while it grows, such as the cards
+// rebuilt by the first state refresh, still wait for it.
+let revealRingAt = -Infinity;
+// The ring's final semi-axes in pixels: just past the screen corners.
+let ringRadiusX = 1;
+let ringRadiusY = 1;
+
+function sizeRing() {
+  const halfWidth = window.innerWidth / 2;
+  const halfHeight = window.innerHeight / 2;
+  const tall = halfHeight >= halfWidth ? RING_ASPECT : 1 / RING_ASPECT;
+  ringRadiusX = Math.hypot(halfWidth, halfHeight / tall) * 1.06;
+  ringRadiusY = ringRadiusX * tall;
+  const ring = document.getElementById('sweep-ring');
+  ring.style.width = `${2 * ringRadiusX}px`;
+  ring.style.height = `${2 * ringRadiusY}px`;
+  ring.style.margin = `${-ringRadiusY}px 0 0 ${-ringRadiusX}px`;
+}
 
 function revealParts(parts) {
-  const travelMs = SWEEP_MS * SWEEP_TRAVEL;
   const now = performance.now();
-  if (now > revealSweepAt + travelMs + 800) return;
-  const height = window.innerHeight;
+  if (now > revealRingAt + RING_MS + 800) return;
+  const halfWidth = window.innerWidth / 2;
+  const halfHeight = window.innerHeight / 2;
   for (const part of parts) {
     if (!part || part.closest('[hidden]')) continue;
     const box = part.getBoundingClientRect();
     if (!box.height) continue;
-    const reach = clamp01(box.top / height) * travelMs;
+    // How far out the ring must have grown to reach the part's centre (0 middle, 1 full size).
+    const centreX = box.left + box.width / 2 - halfWidth;
+    const centreY = box.top + box.height / 2 - halfHeight;
+    const reach = ringTimeFor(Math.hypot(centreX / ringRadiusX, centreY / ringRadiusY)) * RING_MS;
     part.animate([
       { opacity: 0, transform: 'scale(0.92)' },
       { opacity: 1, transform: 'scale(1)' },
-    ], { duration: 800, delay: revealSweepAt + reach - 60 - now, easing: REVEAL_EASE, fill: 'backwards' });
+    ], { duration: 800, delay: revealRingAt + reach + 70 - now, easing: REVEAL_EASE, fill: 'backwards' });
   }
 }
 
 function revealApp() {
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const start = JOIN_MS * 0.85;
-  const travelMs = SWEEP_MS * SWEEP_TRAVEL;
+  const ringStart = SHRINK_AT + SHRINK_MS * 0.85;
+  sizeRing();
   linkScreen.animate([
-    { opacity: 1, transform: 'scale(1)' },
-    { opacity: 0, transform: 'scale(1.06)' },
-  ], { duration: 520, delay: JOIN_MS * 0.8, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', fill: 'both' });
-  document.getElementById('sweep-band').animate([
-    { offset: 0, transform: 'translateY(-55vh)', opacity: 1 },
-    { offset: SWEEP_TRAVEL, transform: 'translateY(45vh)', opacity: 1, easing: 'cubic-bezier(0.33, 0, 0.2, 1)' },
-    { offset: 1, transform: 'translateY(45vh)', opacity: 0 },
-  ], { duration: SWEEP_MS, delay: start });
+    { transform: 'scale(1)', opacity: 1 },
+    { transform: 'scale(0)', opacity: 1, offset: 0.85 },
+    { transform: 'scale(0)', opacity: 0 },
+  ], { duration: SHRINK_MS, delay: SHRINK_AT, easing: 'cubic-bezier(0.55, 0, 1, 0.45)', fill: 'both' });
 
-  revealSweepAt = performance.now() + start;
+  const total = RING_MS + RING_FADE_MS;
+  const frames = [];
+  for (let step = 0; step <= RING_STEPS; step += 1) {
+    const t = step / RING_STEPS;
+    frames.push({ offset: (t * RING_MS) / total, transform: `scale(${ringGrow(t).toFixed(4)})`, opacity: 1 });
+  }
+  frames.push({ offset: 1, transform: 'scale(1)', opacity: 0, easing: 'ease-out' });
+  frames[frames.length - 2].easing = 'ease-out';
+  document.getElementById('sweep-ring').animate(frames, { duration: total, delay: ringStart });
+
+  revealRingAt = performance.now() + ringStart;
   revealParts([
     document.querySelector('.topbar'),
     ...latest.children,

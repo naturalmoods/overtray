@@ -332,7 +332,9 @@ body[data-link='live'] .link-screen {
   }
 }
 
-/* Full-screen green scan line that runs top to bottom once the link closes. */
+/* Green light ring that grows from the middle as an ellipse shaped like the screen, with a soft
+   trail inside it, once the link closes (revealApp in app.js). app.js sizes it so its edge
+   just passes the screen corners, and scales it up from 0. */
 .sweep {
   position: fixed;
   inset: 0;
@@ -341,34 +343,23 @@ body[data-link='live'] .link-screen {
   pointer-events: none;
 }
 
-.sweep-band {
+.sweep-ring {
   position: absolute;
-  inset-inline: 0;
-  top: 0;
-  height: 55vh;
+  left: 50%;
+  top: 50%;
+  border-radius: 50%;
   opacity: 0;
-  /* A soft green trail fading up behind the bright scan line at the bottom edge. */
-  background:
-    linear-gradient(
-      180deg,
-      rgba(74, 222, 128, 0) 0%,
-      rgba(74, 222, 128, 0.04) 35%,
-      rgba(74, 222, 128, 0.1) 70%,
-      rgba(74, 222, 128, 0.2) 92%,
-      rgba(74, 222, 128, 0.32) 98.6%,
-      rgba(187, 247, 208, 0.95) 99.5%,
-      rgba(74, 222, 128, 0) 100%
-    );
-}
-
-/* Glow just ahead of the line. */
-.sweep-band::after {
-  content: '';
-  position: absolute;
-  inset-inline: 0;
-  top: 100%;
-  height: 4vh;
-  background: linear-gradient(180deg, rgba(74, 222, 128, 0.25), rgba(74, 222, 128, 0));
+  transform: scale(0);
+  background: radial-gradient(
+    closest-side,
+    rgba(74, 222, 128, 0) 0%,
+    rgba(74, 222, 128, 0) 40%,
+    rgba(74, 222, 128, 0.05) 70%,
+    rgba(74, 222, 128, 0.14) 90%,
+    rgba(74, 222, 128, 0.28) 97.6%,
+    rgba(187, 247, 208, 0.95) 99%,
+    rgba(74, 222, 128, 0) 100%
+  );
 }
 
 /* ---------- Notifications ---------- */
