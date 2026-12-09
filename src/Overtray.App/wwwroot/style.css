@@ -145,17 +145,6 @@ svg {
   color: var(--muted);
 }
 
-.brand::before {
-  content: '';
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  margin-inline-end: var(--space-2);
-  border-radius: 2px;
-  background: linear-gradient(135deg, var(--accent), var(--accent-2));
-  box-shadow: 0 0 12px rgba(96, 165, 250, 0.8);
-  vertical-align: 1px;
-}
 
 .topbar-actions {
   display: flex;
@@ -185,31 +174,39 @@ svg {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  min-height: 32px;
-  padding: 0 var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--surface);
+  min-height: 40px;
   color: var(--warn);
 }
 
-.connection-dot {
-  position: relative;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: currentColor;
-  box-shadow: 0 0 10px currentColor;
+.connection-icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
 }
 
+.connection-icon circle {
+  fill: currentColor;
+}
+
+.connection .icon-offline,
+.connection[data-state='down'] .icon-online {
+  display: none;
+}
+
+.connection[data-state='down'] .icon-offline {
+  display: block;
+}
+
+/* Connecting: the icon breathes. */
+.connection[data-state='connecting'] .connection-icon {
+  animation: pulse 0.9s ease-in-out infinite alternate;
+}
+
+/* Live: only the icon, in the quiet text colour. The text stays for screen readers. */
 .connection[data-state='live'] {
-  padding: 0;
-  width: 32px;
-  justify-content: center;
-  color: var(--good);
+  color: var(--muted);
 }
 
-/* Live: only the dot, with a slow ping. The text stays for screen readers. */
 .connection[data-state='live'] .connection-text {
   position: absolute;
   width: 1px;
@@ -219,30 +216,8 @@ svg {
   white-space: nowrap;
 }
 
-.connection[data-state='live'] .connection-dot::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  border: 1px solid currentColor;
-  animation: ping 2.4s var(--ease-out) infinite;
-}
-
 .connection[data-state='down'] {
   color: var(--bad);
-  border-color: rgba(251, 113, 133, 0.35);
-}
-
-@keyframes ping {
-  0% {
-    transform: scale(1);
-    opacity: 0.9;
-  }
-  80%,
-  100% {
-    transform: scale(3);
-    opacity: 0;
-  }
 }
 
 /* ---------- Notifications ---------- */
