@@ -273,77 +273,74 @@ function renderHistory() {
   if (!notifications.length) closeHistory(false);
 }
 
-// The chain closing, as one continuous motion with no pause anywhere. From red, the halves
-// first pull back a little (anticipation, turning yellow) and flow straight into an S-curve
-// slide together; from connecting they are already pulled back and yellow, so only the slide
-// plays (slow start, fastest in the middle, slow landing). From the fastest
-// point the link tips onto the diagonal, turns green and the bar grows in, and a green scan
-// line sweeps the screen.
-const JOIN_MS = 1200;
-const JOIN_STEPS = 48;
-const YELLOW = [251, 191, 36];
-const GREEN = [74, 222, 128];
+// The chain closing, in clear steps. Connecting already has the halves pulled back, yellow and
+// softly pulsing. On connect they slide fast into each other on a sharp S-curve; once they meet
+// the link turns onto the diagonal on its own S-curve, going green as the bar fills in. From red
+// (no connecting step) the halves first pull back, turn yellow and wait a beat.
+const PULL_MS = 260;
+const WAIT_MS = 220;
+const SLIDE_MS = 380;
+const TURN_MS = 480;
+const SLIDE_EASE = 'cubic-bezier(0.75, 0, 0.25, 1)';
+const TURN_EASE = 'cubic-bezier(0.65, 0, 0.35, 1)';
+const PULLED = 4;
 
-const sCurve = (t) => t * t * (3 - 2 * t);
 const clamp01 = (t) => Math.min(1, Math.max(0, t));
-// 0 at t=0 and t=1, peaks early: the pull back, already moving at t=0, never holding still.
-const pullBack = (t) => 16 * t * (1 - t) ** 3;
-const mix = (from, to, k) => from.map((value, index) => Math.round(value + (to[index] - value) * k));
 
+// Plays the join on the big link and returns how long it takes, in ms (0 with reduced motion).
 function playJoin() {
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return 0;
   const icon = linkBig.querySelector('.connection-icon');
   const left = icon.querySelector('.link-left');
   const right = icon.querySelector('.link-right');
   const bar = icon.querySelector('.link-bar');
+  const spark = icon.querySelector('.link-spark');
   const startX = (part) => new DOMMatrix(getComputedStyle(part).transform).m41;
-  const fromLeft = startX(left);
-  const fromRight = startX(right);
-  const fromColor = (getComputedStyle(icon).color.match(/\d+/g) ?? YELLOW).slice(0, 3).map(Number);
-  // Connecting already did the pull back; only from red does the join include it.
-  const anticipate = linkBig.dataset.state !== 'connecting';
+  const fromColor = getComputedStyle(icon).color;
+  const fromRed = linkBig.dataset.state !== 'connecting';
+  const pre = fromRed ? PULL_MS + WAIT_MS : 0;
+  const total = pre + SLIDE_MS + TURN_MS;
+  const at = (ms) => ms / total;
+  const timing = { duration: total, fill: 'backwards' };
 
-  const leftFrames = [];
-  const rightFrames = [];
-  const iconFrames = [];
-  const barFrames = [];
-  for (let step = 0; step <= JOIN_STEPS; step += 1) {
-    const t = step / JOIN_STEPS;
-    const travel = sCurve(t);
-    const back = anticipate ? 0.9 * pullBack(t) : 0;
-    leftFrames.push({ transform: `translateX(${(fromLeft * (1 - travel) - back).toFixed(3)}px)` });
-    rightFrames.push({ transform: `translateX(${(fromRight * (1 - travel) + back).toFixed(3)}px)` });
-    // The turn starts at the fastest point of the slide and lands with it.
-    const turn = sCurve(clamp01((t - 0.45) / 0.55));
-    const warm = anticipate ? clamp01(t / 0.2) : 1;
-    const color = turn > 0 ? mix(YELLOW, GREEN, turn) : mix(fromColor, YELLOW, warm);
-    const glow = Math.sin(Math.PI * turn) * 0.9;
-    iconFrames.push({
-      opacity: 1,
-      transform: `rotate(${(-45 * turn).toFixed(2)}deg)`,
-      color: `rgb(${color.join(' ')})`,
-      filter: `drop-shadow(0 0 ${(6 * glow).toFixed(2)}px rgba(74, 222, 128, ${glow.toFixed(2)}))`,
-    });
-    const grow = sCurve(clamp01((t - 0.45) / 0.4));
-    barFrames.push({ opacity: grow, transform: `scaleX(${grow.toFixed(3)})` });
-  }
-  const timing = { duration: JOIN_MS, easing: 'linear' };
-  left.animate(leftFrames, timing);
-  right.animate(rightFrames, timing);
-  icon.animate(iconFrames, timing);
-  bar.animate(barFrames, timing);
+  // From connecting the slide starts wherever the drift is, so nothing jumps.
+  const half = (part, sign) => part.animate([
+    { offset: 0, transform: `translateX(${startX(part)}px)`, easing: fromRed ? 'cubic-bezier(0.22, 1, 0.36, 1)' : SLIDE_EASE },
+    ...(fromRed ? [
+      { offset: at(PULL_MS), transform: `translateX(${sign * PULLED}px)` },
+      { offset: at(pre), transform: `translateX(${sign * PULLED}px)`, easing: SLIDE_EASE },
+    ] : []),
+    { offset: at(pre + SLIDE_MS), transform: 'translateX(0px)' },
+    { offset: 1, transform: 'translateX(0px)' },
+  ], timing);
+  half(left, -1);
+  half(right, 1);
+
+  icon.animate([
+    { offset: 0, transform: 'rotate(0deg)', color: fromColor, opacity: 1, filter: 'none' },
+    { offset: at(fromRed ? PULL_MS : 0), transform: 'rotate(0deg)', color: '#fbbf24', opacity: 1, filter: 'none' },
+    { offset: at(pre + SLIDE_MS), transform: 'rotate(0deg)', color: '#fbbf24', opacity: 1, filter: 'none', easing: TURN_EASE },
+    { offset: 1, transform: 'rotate(-45deg)', color: '#4ade80', opacity: 1, filter: 'drop-shadow(0 0 8px rgba(74, 222, 128, 0.7))' },
+  ], timing);
+
+  bar.animate([
+    { offset: 0, opacity: 0, transform: 'scaleX(0)' },
+    { offset: at(pre + SLIDE_MS * 0.8), opacity: 0, transform: 'scaleX(0)', easing: TURN_EASE },
+    { offset: at(pre + SLIDE_MS + TURN_MS * 0.7), opacity: 1, transform: 'scaleX(1)' },
+    { offset: 1, opacity: 1, transform: 'scaleX(1)' },
+  ], timing);
+  spark.animate([{ opacity: getComputedStyle(spark).opacity }, { opacity: 0 }], { duration: PULL_MS });
+  return total;
 }
 
 // After the join: as the link turns green it shrinks away (slow start, fast end). From that point
-// a ring of green light grows out of the middle as an ellipse shaped like the screen, slowing as
+// a ring of green light grows out of the middle as a soft circle, slowing as
 // it reaches the edges, its soft trail lingering and fading. Each part of the page fades in and
 // scales up when the ring reaches it.
-const SHRINK_AT = JOIN_MS * 0.62;
 const SHRINK_MS = 520;
 const RING_MS = 1500; // time for the ring's edge to grow to its full size
 const RING_FADE_MS = 900;
 const RING_STEPS = 30;
-const RING_ASPECT = 1.35; // the ellipse is this much taller than wide (wider than tall in landscape)
 const REVEAL_EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
 const ringGrow = (t) => 1 - (1 - t) ** 3; // fast out of the middle, easing into the edges
 const ringTimeFor = (size) => 1 - Math.cbrt(1 - clamp01(size)); // inverse of ringGrow
@@ -351,20 +348,15 @@ const ringTimeFor = (size) => 1 - Math.cbrt(1 - clamp01(size)); // inverse of ri
 // When the ring started (performance.now() time); parts drawn while it grows, such as the cards
 // rebuilt by the first state refresh, still wait for it.
 let revealRingAt = -Infinity;
-// The ring's final semi-axes in pixels: just past the screen corners.
-let ringRadiusX = 1;
-let ringRadiusY = 1;
+// The light circle's final radius in pixels: just past the screen corners.
+let ringRadius = 1;
 
 function sizeRing() {
-  const halfWidth = window.innerWidth / 2;
-  const halfHeight = window.innerHeight / 2;
-  const tall = halfHeight >= halfWidth ? RING_ASPECT : 1 / RING_ASPECT;
-  ringRadiusX = Math.hypot(halfWidth, halfHeight / tall) * 1.06;
-  ringRadiusY = ringRadiusX * tall;
+  ringRadius = Math.hypot(window.innerWidth / 2, window.innerHeight / 2) * 1.08;
   const ring = document.getElementById('sweep-ring');
-  ring.style.width = `${2 * ringRadiusX}px`;
-  ring.style.height = `${2 * ringRadiusY}px`;
-  ring.style.margin = `${-ringRadiusY}px 0 0 ${-ringRadiusX}px`;
+  ring.style.width = `${2 * ringRadius}px`;
+  ring.style.height = `${2 * ringRadius}px`;
+  ring.style.margin = `${-ringRadius}px 0 0 ${-ringRadius}px`;
 }
 
 function revealParts(parts) {
@@ -379,7 +371,7 @@ function revealParts(parts) {
     // How far out the ring must have grown to reach the part's centre (0 middle, 1 full size).
     const centreX = box.left + box.width / 2 - halfWidth;
     const centreY = box.top + box.height / 2 - halfHeight;
-    const reach = ringTimeFor(Math.hypot(centreX / ringRadiusX, centreY / ringRadiusY)) * RING_MS;
+    const reach = ringTimeFor(Math.hypot(centreX, centreY) / ringRadius) * RING_MS;
     part.animate([
       { opacity: 0, transform: 'scale(0.92)' },
       { opacity: 1, transform: 'scale(1)' },
@@ -387,15 +379,16 @@ function revealParts(parts) {
   }
 }
 
-function revealApp() {
+function revealApp(joinMs) {
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const ringStart = SHRINK_AT + SHRINK_MS * 0.85;
+  const shrinkAt = joinMs + 60;
+  const ringStart = shrinkAt + SHRINK_MS * 0.85;
   sizeRing();
   linkScreen.animate([
     { transform: 'scale(1)', opacity: 1 },
     { transform: 'scale(0)', opacity: 1, offset: 0.85 },
     { transform: 'scale(0)', opacity: 0 },
-  ], { duration: SHRINK_MS, delay: SHRINK_AT, easing: 'cubic-bezier(0.55, 0, 1, 0.45)', fill: 'both' });
+  ], { duration: SHRINK_MS, delay: shrinkAt, easing: 'cubic-bezier(0.55, 0, 1, 0.45)', fill: 'both' });
 
   const total = RING_MS + RING_FADE_MS;
   const frames = [];
@@ -439,8 +432,7 @@ function setLive(value) {
   const wasLive = live;
   live = value;
   if (joined) {
-    playJoin();
-    revealApp();
+    revealApp(playJoin());
   } else if (!value && wasLive) {
     closeOutputSheet(false);
     closeHistory(false);
