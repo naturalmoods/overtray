@@ -7,19 +7,37 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-11
+
+The first installable build.
+
 ### Added
+
+- Windows notifications on the phone, live over Tailscale: app icons from the Start menu,
+  grouping by app (shown as a small pile of cards), a cleared state once a notification
+  leaves the Action Center, the full text of an app's notifications on tap, and a history.
+  The list scrolls in place when it is longer than its space.
+- Volume and mute of the default output, and a switch between outputs, on a dial whose
+  ticks move with the music.
+- CPU and memory load of the PC in the top bar.
+- A PC menu in the middle of the top bar: Show desktop (or bring the windows back), play or
+  pause the media, and turn the screens off. Each circle shows what a press will do.
+- Pairing with a QR code from the tray menu; the session lasts a year and can be revoked.
+- An installable web app with a landscape layout and a screen wake lock.
+- The Overtray link as the app icon on the phone and in Windows; the tray icon turns red
+  while no phone is connected.
+- CI: Core tests on Linux, a JavaScript syntax check, an unsigned MSIX build on Windows.
+  Release: a `v*` tag that matches `Directory.Build.props` builds, signs and publishes the
+  MSIX with `overtray.cer` and `SHA256SUMS`, with this file's section as the notes.
+
+### Project
 
 - Repository scaffolding: `Overtray.slnx`, `Overtray.Core` and its xUnit tests, the
   `Overtray.App` WinForms shell, shared build properties and `.editorconfig`.
 - Documentation: architecture, Core API contract, setup guide, probe templates.
-- MSIX manifest template, placeholder assets and `packaging/build-msix.ps1` with signed,
+- MSIX manifest template, assets and `packaging/build-msix.ps1` with signed,
   unsigned and `-Dev` modes.
 - Developer scripts: self-signed certificate creation and trust, `tailscale serve` setup.
 - CI (Core tests on Linux, unsigned MSIX on Windows) and release (signed MSIX,
   `overtray.cer`, `SHA256SUMS`) workflows, issue and pull request templates, Dependabot.
 - MIT license, third-party notices, security policy.
-
-### Notes
-
-- Nothing has been released yet; the first installable build will be tagged `v0.1.0`.
-- The notification watcher, pairing, web host and phone page are not implemented yet.

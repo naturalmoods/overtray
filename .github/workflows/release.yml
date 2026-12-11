@@ -35,6 +35,12 @@ jobs:
             Write-Error "Tag '$env:GITHUB_REF_NAME' is not v<major>.<minor>.<patch>, e.g. v1.2.3."
             exit 1
           }
+          # The tag and the version the app reports must agree; bump Directory.Build.props first.
+          $props = ([xml](Get-Content Directory.Build.props)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+          if ($props -ne $version) {
+            Write-Error "Tag $env:GITHUB_REF_NAME does not match <Version>$props</Version> in Directory.Build.props."
+            exit 1
+          }
           "APP_VERSION=$version" >> $env:GITHUB_ENV
           "MSIX_VERSION=$version.0" >> $env:GITHUB_ENV
 
@@ -85,7 +91,15 @@ jobs:
         run: |
           # PowerShell does not expand wildcards for native commands.
           $msix = (Get-ChildItem out/*.msix).FullName
-          gh release create $env:GITHUB_REF_NAME $msix packaging/overtray.cer out/SHA256SUMS --title $env:GITHUB_REF_NAME --generate-notes
+          # The notes are this version's section of CHANGELOG.md; without one, GitHub writes them.
+          $changelog = Get-Content CHANGELOG.md -Raw
+          $section = [regex]::Match($changelog, "(?ms)^## \[$([regex]::Escape($env:APP_VERSION))\][^\n]*\n(.*?)(?=^## \[|\z)")
+          if ($section.Success -and $section.Groups[1].Value.Trim()) {
+            Set-Content out/NOTES.md $section.Groups[1].Value.Trim() -Encoding utf8
+            gh release create $env:GITHUB_REF_NAME $msix packaging/overtray.cer out/SHA256SUMS --title $env:GITHUB_REF_NAME --notes-file out/NOTES.md
+          } else {
+            gh release create $env:GITHUB_REF_NAME $msix packaging/overtray.cer out/SHA256SUMS --title $env:GITHUB_REF_NAME --generate-notes
+          }
 
       - name: Remove the signing certificate
         if: always()

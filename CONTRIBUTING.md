@@ -58,15 +58,19 @@ Keep them focused. A user-visible change gets a line under `[Unreleased]` in
 
 ## Releases (maintainers)
 
-1. Before the first release, commit `packaging/overtray.cer`: the public certificate that
-   matches the signing key. `release.yml` fails with a clear message without it, because
-   the release attaches it and users import it into `TrustedPeople` to install the
-   package. Never commit the PFX.
-2. Set the repository secrets and variable used by `release.yml`: `SIGNING_PFX_BASE64`,
-   `SIGNING_PFX_PASSWORD` (secrets) and `MSIX_PUBLISHER` (variable, the certificate
-   subject, for example `CN=Overtray Dev`).
-3. Move the `[Unreleased]` entries in `CHANGELOG.md` under the new version, then tag the
-   release commit `v<major>.<minor>.<patch>`. Versions are SemVer, and the tag becomes the
-   MSIX version `major.minor.patch.0`.
-4. The workflow tests, publishes, signs, writes `SHA256SUMS` and creates the GitHub
-   Release. Installer updates only move forward: MSIX accepts a higher version only.
+Set up once (done): `packaging/overtray.cer` is the public half of the signing key, the
+same `CN=Overtray Dev` certificate the dev packages use, so a release installs over a dev
+build as an update. The repository holds the private half as the secrets
+`SIGNING_PFX_BASE64` and `SIGNING_PFX_PASSWORD`, and its subject as the variable
+`MSIX_PUBLISHER`. Never commit the PFX.
+
+For each release:
+
+1. Set `<Version>` in `Directory.Build.props` to the new SemVer version.
+2. Move the `[Unreleased]` entries in `CHANGELOG.md` under `## [<version>] - <date>`; that
+   section becomes the release notes.
+3. Merge to `main`, then tag the merge commit and push the tag:
+   `git tag v<version> && git push origin v<version>`.
+4. `release.yml` checks that the tag matches `Directory.Build.props`, tests, publishes,
+   signs, writes `SHA256SUMS` and creates the GitHub Release with the MSIX, `overtray.cer`
+   and the checksums. MSIX only installs a higher version over a lower one.
