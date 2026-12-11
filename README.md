@@ -1,5 +1,7 @@
 # Overtray
 
+[Magyarul: README.hu.md](README.hu.md)
+
 Your Windows tray, extended to an old Android phone: notifications and an audio-output
 switcher, in the phone's browser.
 
@@ -96,6 +98,7 @@ in [docs/PROBES.md](docs/PROBES.md), the public Core API in
 - [Security policy](SECURITY.md)
 - [Changelog](CHANGELOG.md)
 - [Third-party notices](THIRD-PARTY-NOTICES.md)
+- [Magyar README](README.hu.md)
 
 ## License
 

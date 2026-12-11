@@ -31,7 +31,7 @@
 | Packaging | MSIX (`makeappx`, `signtool`) | The notification-listener API requires package identity. |
 | Reused code | PhoneBox (MIT): audio-output switching, event-queue pattern, data-handling principle | See section 11. |
 | Fallback HTTPS path | Own subdomain pointing to the PC's LAN IP, Let's Encrypt via DNS-01 | If running the Tailscale VPN on the phone is a problem. |
-| Repository language | English everywhere (code, comments, docs, issues), README in English | Open-source project. |
+| Repository language | English everywhere (code, comments, docs, issues, the phone page and the tray app), README in English and Hungarian | Open-source project. |
 | License | MIT | Compatible with PhoneBox, NAudio and QRCoder (all MIT). |
 
 ## 3. Architecture
@@ -124,9 +124,8 @@
 - Swipe up: history list, last 5, newest first.
 - Connection screen: while not live the page is hidden and a big link icon sits alone in the middle of the dark-blue screen: red broken link when lost; while connecting, yellow with the halves pulled apart, drifting slightly back and forth with a soft colour pulse so they never stand still. Tapping it reconnects at once instead of waiting for the backoff. Connecting is the only slow part. On connect everything is quick and overlapping, with no pause: `playJoin` slides the halves fast into each other (from red they first snap back and turn yellow, flowing straight into the slide); the turn onto the diagonal, going green as the bar fills in, starts while they are still sliding; `revealApp` starts shrinking the link (slow start, fast end) while it turns and opens the page through a growing circular mask with a feathered edge (the `--reveal-r` custom property on `#app`), with a faint green glow on that soft edge; the circle grows to just past the corners, then the mask is dropped. Each part of the page fades in and slides up when the circle reaches it, staggered in that order and never two at once (cards drawn during the reveal wait for it too). Skipped with reduced motion. `docs/videos/connect-animation.webm` shows it.
 - Top bar: the brand, a small green link while connected, and the history button at the right edge.
-- Audio output: a rotary volume dial (drag around the ring, or arrow keys; ARIA slider) and a round mute button for the default device (`POST /api/audio/volume`), and an output button that opens a bottom sheet listing the devices (`POST /api/audio/default`). The displayed state follows the confirming `audio` event; the controls stay hidden until the first state arrives and are dimmed while disconnected.
+- Audio output: a rotary volume dial (drag around the ring, or arrow keys; ARIA slider) and a round mute button for the default device (`POST /api/audio/volume`), and an output button that opens a bottom sheet listing the devices (`POST /api/audio/default`). The displayed state follows the confirming `audio` event; the controls stay hidden until the first state arrives.
 - Installable as a web app (`manifest.json`, `display: fullscreen`): "Add to Home screen" / "Install app" from the browser menu.
-- Connection indicator: "live" or "disconnected", clearly different from "no new notifications".
 - Keep awake: `navigator.wakeLock.request('screen')`, re-requested on `visibilitychange`. Fallback: Android developer option "Stay awake while charging".
 - UI language: English only. Strings in one small dictionary in `app.js`.
 
@@ -259,7 +258,8 @@ overtray/
 ├─ SECURITY.md
 ├─ THIRD-PARTY-NOTICES.md        # PhoneBox, NAudio, QRCoder licenses
 ├─ LICENSE                       # MIT
-└─ README.md                     # English
+├─ README.md                     # English, links to README.hu.md
+└─ README.hu.md                  # Hungarian, links back to README.md
 ```
 
 Why `Core` and `App` are split: most of the logic (event queue, de-duplication, pairing) can be developed and tested without Windows, on a Linux dev machine and a Linux CI runner. `App` is only the thin Windows layer.
@@ -522,4 +522,4 @@ A self-signed certificate is fine for the maintainer, but every user would have 
 3. **Core:** `EventQueue`, `NotificationDedup`, `BurstLimiter`, `PairingCodes`, `SessionStore` with tests.
 4. **App:** WebHost, SSE, phone page, tray menu, pairing.
 5. **CI/CD:** `ci.yml` from step 1, `release.yml` with the first installable build.
-6. **Acceptance tests** as listed on the Notion page, then `README.md` with screenshots.
+6. **Acceptance tests** as listed on the Notion page, then `README.md` and `README.hu.md` with screenshots.
