@@ -155,6 +155,7 @@ body[data-link='live'] .link-screen {
 .connection.connection-big {
   width: 180px;
   height: 180px;
+  cursor: pointer;
 }
 
 .connection.connection-big .connection-icon {
@@ -256,7 +257,6 @@ body[data-link='live'] .link-screen {
   border-radius: 50%;
   background: none;
   color: var(--warn);
-  cursor: pointer;
 }
 
 .connection[aria-disabled='true'] {
@@ -885,12 +885,6 @@ body[data-link='live'] .link-screen {
 
 .dial.muted .dial-caption {
   color: var(--bad);
-}
-
-/* Connection lost: the last known audio state stays visible but cannot be changed. */
-#app:has(.connection[data-state='down']) .audio-controls {
-  opacity: 0.4;
-  pointer-events: none;
 }
 
 .dial.disabled {

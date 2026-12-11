@@ -9,11 +9,9 @@ const STRINGS = {
   },
 };
 
-const lang = 'en';
 const strings = STRINGS.en;
 const status = document.getElementById('pair-status');
 
-document.documentElement.lang = lang;
 for (const element of document.querySelectorAll('[data-i18n]')) {
   element.textContent = strings[element.dataset.i18n] ?? element.textContent;
 }

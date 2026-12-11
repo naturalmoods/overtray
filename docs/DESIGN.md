@@ -18,8 +18,9 @@ All colours are CSS variables in `src/Overtray.App/wwwroot/style.css` (`:root`).
 
 Accent glows run at about 70% of the old blue's strength, so the lime does not glare.
 
-Colours also set in `app.js`: the dial tick gradient (`TICK_FROM` / `TICK_TO`) and the
-link icon's amber-to-lime turn when it connects.
+`app.js` reads its colours from these variables too: the dial tick gradient
+(`--accent-solid` to `--accent-2`) and the link icon's turn from `--warn` to `--good`. Keep
+these six-digit hex values, because `app.js` parses them.
 
 ## Icons: Phosphor Regular
 

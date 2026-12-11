@@ -6,7 +6,6 @@ const STRINGS = {
     live: 'Live',
     disconnected: 'Disconnected',
     empty: 'No notifications yet',
-    offline: 'Disconnected. Waiting for the PC…',
     history: 'History',
     back: 'Back',
     audio: 'Audio output',
@@ -22,17 +21,13 @@ const STRINGS = {
     minutesAgo: '{n} min ago',
     hoursAgo: '{n} h ago',
     announce: 'New notification:',
-    newest: 'Newest',
     muted: 'Muted',
     reconnect: 'Tap to reconnect',
   },
 };
 
-const lang = 'en';
-const locale = 'en-US';
-const strings = STRINGS.en;
 const VISIBLE = 3;
-const t = (key) => strings[key] ?? STRINGS.en[key] ?? key;
+const t = (key) => STRINGS.en[key] ?? key;
 
 const app = document.getElementById('app');
 const unpaired = document.getElementById('unpaired');
@@ -42,7 +37,6 @@ const linkBig = document.getElementById('link-big');
 const linkBigText = linkBig.querySelector('.sr-only');
 const connectionText = connection.lastElementChild;
 const empty = document.getElementById('empty');
-const emptyText = document.getElementById('empty-text');
 const latest = document.getElementById('latest');
 const historyOpen = document.getElementById('history-open');
 const historyPanel = document.getElementById('history');
@@ -89,11 +83,13 @@ let volumeLevel = 0;
 // The dial sweeps 270°, from -135° (0 %) to +135° (100 %); the gap sits at the bottom.
 const DIAL_SWEEP = 270;
 const DIAL_TICKS = 55;
-const TICK_FROM = [132, 204, 22];
-const TICK_TO = [220, 250, 138];
+// Colours come from the palette in style.css (6-digit hex variables), so a palette change reaches the animations too.
+const cssColor = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const rgbOf = (name) => cssColor(name).match(/[0-9a-f]{2}/gi).map((pair) => parseInt(pair, 16));
+const TICK_FROM = rgbOf('--accent-solid');
+const TICK_TO = rgbOf('--accent-2');
 
 function applyI18n() {
-  document.documentElement.lang = lang;
   for (const element of document.querySelectorAll('[data-i18n]')) {
     element.textContent = t(element.dataset.i18n);
   }
@@ -130,7 +126,7 @@ function formatTime(value) {
   if (diff < 90 * 60_000) return t('minutesAgo').replace('{n}', String(Math.round(diff / 60_000)));
   if (diff < 22 * 3_600_000) return t('hoursAgo').replace('{n}', String(Math.round(diff / 3_600_000)));
   const sameDay = date.toDateString() === new Date().toDateString();
-  return date.toLocaleString(locale, sameDay
+  return date.toLocaleString('en-US', sameDay
     ? { hour: '2-digit', minute: '2-digit' }
     : { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
@@ -213,14 +209,10 @@ function renderLatest(animate) {
     entry.append(index === 0 ? buildCard(item, 'card feed-card newest') : buildRow(item));
     return entry;
   }));
-  if (notification) {
-    if (animate) {
-      latest.querySelector('.newest').classList.add('flash');
-      vibrate();
-      announce(notification);
-    }
-  } else {
-    emptyText.textContent = live ? t('empty') : t('offline');
+  if (notification && animate) {
+    latest.querySelector('.newest').classList.add('flash');
+    vibrate();
+    announce(notification);
   }
   empty.hidden = Boolean(notification);
   fitLatest();
@@ -276,6 +268,9 @@ function playJoin() {
   const spark = icon.querySelector('.link-spark');
   const startX = (part) => new DOMMatrix(getComputedStyle(part).transform).m41;
   const fromColor = getComputedStyle(icon).color;
+  const warn = cssColor('--warn');
+  const good = cssColor('--good');
+  const glow = rgbOf('--good').join(', ');
   const fromRed = linkBig.dataset.state !== 'connecting';
   const slideAt = fromRed ? PULL_MS * 0.75 : 0;
   const turnAt = slideAt + SLIDE_MS * TURN_AT;
@@ -296,15 +291,15 @@ function playJoin() {
   }
 
   if (fromRed) {
-    icon.animate([{ color: fromColor }, { color: '#f5a524' }], { duration: slideAt, fill: 'forwards' });
+    icon.animate([{ color: fromColor }, { color: warn }], { duration: slideAt, fill: 'forwards' });
     spark.animate([{ opacity: 1 }, { opacity: 0 }], { duration: slideAt });
   }
-  if (!fromRed) icon.animate([{ color: '#f5a524' }, { color: '#f5a524' }], { duration: turnAt });
+  if (!fromRed) icon.animate([{ color: warn }, { color: warn }], { duration: turnAt });
   icon.animate([
-    { transform: 'rotate(0deg)', filter: 'drop-shadow(0 0 0 rgba(198, 244, 50, 0))' },
-    { transform: 'rotate(-45deg)', filter: 'drop-shadow(0 0 8px rgba(198, 244, 50, 0.7))' },
+    { transform: 'rotate(0deg)', filter: `drop-shadow(0 0 0 rgba(${glow}, 0))` },
+    { transform: 'rotate(-45deg)', filter: `drop-shadow(0 0 8px rgba(${glow}, 0.7))` },
   ], { duration: TURN_MS, delay: turnAt, easing: TURN_EASE, fill: 'both' });
-  icon.animate([{ color: '#f5a524' }, { color: '#c6f432' }], { duration: TURN_MS, delay: turnAt, easing: TURN_EASE, fill: 'forwards' });
+  icon.animate([{ color: warn }, { color: good }], { duration: TURN_MS, delay: turnAt, easing: TURN_EASE, fill: 'forwards' });
   bar.animate([
     { opacity: 0, transform: 'scaleX(0)' },
     { opacity: 1, transform: 'scaleX(1)' },
@@ -423,12 +418,12 @@ function setLinkState(state) {
     app.classList.remove('revealing');
   }
   const text = t({ live: 'live', down: 'disconnected', connecting: 'connecting' }[state]);
-  for (const button of [connection, linkBig]) {
-    button.dataset.state = state;
-    // Only a lost connection is tappable: it retries right away instead of waiting for the backoff.
-    button.setAttribute('aria-disabled', String(state === 'live'));
-    button.title = state === 'down' ? t('reconnect') : '';
-  }
+  connection.dataset.state = state;
+  linkBig.dataset.state = state;
+  // Tapping the big link retries right away instead of waiting for the backoff. The small one in
+  // the top bar is only seen while live, so it is a plain status icon.
+  linkBig.setAttribute('aria-disabled', String(state === 'live'));
+  linkBig.title = state === 'down' ? t('reconnect') : '';
   connectionText.textContent = text;
   linkBigText.textContent = text;
   document.body.dataset.link = state;
@@ -447,7 +442,6 @@ function setLive(value) {
     linkScreen.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, easing: 'ease-out' });
   }
   setLinkState(value ? 'live' : 'down');
-  if (!notifications.length) emptyText.textContent = value ? t('empty') : t('offline');
 }
 
 function openHistory() {
@@ -582,11 +576,22 @@ function dialAngle(event) {
   return { angle: (Math.atan2(dx, -dy) * 180) / Math.PI, distance: Math.hypot(dx, dy) / (box.width / 2) };
 }
 
-function levelFromAngle(angle) {
-  const half = DIAL_SWEEP / 2;
-  // In the bottom gap, stick to the end the user came from instead of jumping across.
-  if (angle > half || angle < -half) return volumeLevel >= 50 ? 100 : 0;
-  return ((angle + half) / DIAL_SWEEP) * 100;
+// Level under a point of the ring; below 0 or above 100 in the bottom gap.
+const levelAt = (angle) => ((angle + DIAL_SWEEP / 2) / DIAL_SWEEP) * 100;
+
+// A drag turns the dial by how far the finger moved, clamped at the ends, instead of following
+// the finger's position: dragging past an end and around the bottom gap must not jump the
+// volume from one end of the scale to the other.
+let dragAngle = 0;
+let dragLevel = 0;
+
+function dragDial(angle, distance) {
+  const turn = ((angle - dragAngle + 540) % 360) - 180;
+  dragAngle = angle;
+  // Through the centre the angle flips; ignore that part of the move.
+  if (distance < 0.42) return;
+  dragLevel = Math.min(100, Math.max(0, dragLevel + (turn / DIAL_SWEEP) * 100));
+  setVolumeLevel(dragLevel);
 }
 
 function openOutputSheet() {
@@ -848,17 +853,21 @@ function init() {
     if (dial.classList.contains('disabled')) return;
     if (event.pointerType === 'mouse' && event.button !== 0) return;
     const { angle, distance } = dialAngle(event);
-    // The centre readout is a dead zone, so a tap there does not jump the volume.
-    if (distance < 0.42) return;
+    // The centre readout and the bottom gap are dead zones, so a tap there does not jump the volume.
+    const level = levelAt(angle);
+    if (distance < 0.42 || level < 0 || level > 100) return;
     event.preventDefault();
     dial.setPointerCapture(event.pointerId);
     volumeHeld = true;
     dial.classList.add('held');
-    setVolumeLevel(levelFromAngle(angle));
+    dragAngle = angle;
+    dragLevel = level;
+    setVolumeLevel(level);
   });
   dial.addEventListener('pointermove', (event) => {
     if (!volumeHeld || !dial.hasPointerCapture(event.pointerId)) return;
-    setVolumeLevel(levelFromAngle(dialAngle(event).angle));
+    const { angle, distance } = dialAngle(event);
+    dragDial(angle, distance);
   });
   const releaseVolume = () => {
     if (!volumeHeld) return;
@@ -890,7 +899,6 @@ function init() {
     if (delta > 60) closeOutputSheet();
   });
 
-  connection.addEventListener('click', reconnectNow);
   linkBig.addEventListener('click', reconnectNow);
   historyOpen.addEventListener('click', openHistory);
   historyClose.addEventListener('click', () => closeHistory());
