@@ -100,8 +100,8 @@ készíts fejlesztői MSIX-et, majd `Add-AppxPackage`-dzsel telepítsd. A fejles
 és a Tailscale lépései a [docs/SETUP.md#developers](docs/SETUP.md#developers) szakaszban
 vannak.
 
-A tervezés a [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), a mögötte lévő mérések a
-[docs/PROBES.md](docs/PROBES.md), a Core nyilvános API-ja a
+A tervezés a [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), a megjelenés a
+[docs/DESIGN.md](docs/DESIGN.md), a Core nyilvános API-ja a
 [docs/CORE-API.md](docs/CORE-API.md) fájlban.
 
 ## Projekt

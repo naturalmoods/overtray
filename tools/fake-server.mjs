@@ -237,11 +237,15 @@ async function route(req, res) {
     return sendJson(res, 200, { id: notification.id });
   }
 
-  // Every app gets the Overtray icon; the page only needs some logo to show.
+  // A stand-in logo per app: its initial on a colour taken from its name, so apps look apart.
   if (req.method === 'GET' && path.startsWith('/api/icons/')) {
-    const known = notifications.some((item) => item.iconId && path === `/api/icons/${item.iconId}`);
-    if (!known) return send(res, 404, 'unknown icon');
-    return send(res, 200, await readFile(join(ROOT, 'icons/icon-192.png')), 'image/png');
+    const owner = notifications.find((item) => item.iconId && path === `/api/icons/${item.iconId}`);
+    if (!owner) return send(res, 404, 'unknown icon');
+    const name = owner.app ?? '';
+    const hue = [...name].reduce((sum, char) => (sum * 31 + char.charCodeAt(0)) % 360, 7);
+    const initial = /^[A-Za-z0-9]/.test(name) ? name[0].toUpperCase() : '?';
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="hsl(${hue} 42% 40%)"/><text x="32" y="44" font-family="sans-serif" font-size="32" font-weight="700" fill="#fff" text-anchor="middle">${initial}</text></svg>`;
+    return send(res, 200, svg, 'image/svg+xml');
   }
 
   // Show desktop on the PC: nothing to do here, the page only needs the answer.
