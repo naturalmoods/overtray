@@ -581,17 +581,16 @@ body[data-link='live'] .link-screen {
   -webkit-line-clamp: 4;
   flex: none;
   overflow: hidden;
-  font-size: clamp(1.0625rem, 0.9rem + 1.6cqi, 1.375rem);
+  font-size: var(--fs-body);
   line-height: 1.35;
-  color: #d3dac9;
+  color: var(--muted);
 }
 
+/* Same type as the rows below it: body size, the first line bold. */
 .newest .card-lines p:first-child {
   -webkit-line-clamp: 2;
   color: var(--text);
-  font-size: clamp(1.25rem, 1rem + 2.4cqi, 1.75rem);
-  font-weight: 650;
-  letter-spacing: -0.01em;
+  font-weight: 600;
 }
 
 /* Older notifications: one line each. */
@@ -892,14 +891,6 @@ body[data-link='live'] .link-screen {
   line-height: 1;
 }
 
-.dial-value::after {
-  content: '%';
-  margin-inline-start: 1px;
-  color: var(--muted);
-  font-size: 0.4em;
-  font-weight: 400;
-  vertical-align: 0.9em;
-}
 
 .dial-caption {
   color: var(--muted);
@@ -1401,12 +1392,10 @@ body[data-link='live'] .link-screen {
 
   .newest .card-lines p {
     -webkit-line-clamp: 2;
-    font-size: 1rem;
   }
 
   .newest .card-lines p:first-child {
     -webkit-line-clamp: 1;
-    font-size: 1.25rem;
   }
 
   .audio-controls {
