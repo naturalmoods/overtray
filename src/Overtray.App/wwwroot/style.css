@@ -29,8 +29,9 @@
   --accent: #f2b046;
   --accent-2: #f8d18e;
   --accent-solid: #d9861a;
-  --good: #f2b046;
-  --bad: #f2634f;
+  /* Link state: a warm sage green and a warm coral red, both at the amber's strength. */
+  --good: #86bf69;
+  --bad: #e5624e;
   --warn: #bdb5aa;
 
   --font-sans: Geist, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -1123,8 +1124,8 @@ body[data-link='live'] .link-screen {
 }
 
 .mute.muted {
-  border-color: rgba(242, 99, 79, 0.5);
-  background: rgba(242, 99, 79, 0.1);
+  border-color: rgba(229, 98, 78, 0.5);
+  background: rgba(229, 98, 78, 0.1);
   color: var(--bad);
 }
 

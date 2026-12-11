@@ -12,9 +12,9 @@ All colours are CSS variables in `src/Overtray.App/wwwroot/style.css` (`:root`).
 | Card | `--surface-solid` | `#1a1716` |
 | Text | `--text` / `--muted` / `--faint` | `#f5f1ea` / `#a39b91` / `#635c56` |
 | Accent | `--accent` / `--accent-2` / `--accent-solid` | `#f2b046` (Amber Orange) / `#f8d18e` / `#d9861a` |
-| Connected | `--good` | `#f2b046` (same as the accent) |
+| Connected | `--good` | `#86bf69` (warm sage green, apart from the accent so the link state reads at a glance) |
 | Connecting | `--warn` | `#bdb5aa` (a warm grey: an orange would not stand apart from the amber) |
-| Lost / error | `--bad` | `#f2634f` |
+| Lost / error | `--bad` | `#e5624e` (warm coral) |
 
 Accent glows run at about 70% of the old blue's strength, so the amber does not glare. The
 greys carry a slight warm tint to sit with it.
