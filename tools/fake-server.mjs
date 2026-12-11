@@ -249,7 +249,7 @@ async function route(req, res) {
     const timer = setInterval(() => {
       const t = (Date.now() - started) / 1000;
       const kick = Math.exp(-((t * 2) % 1) * 6);
-      const level = 0.25 + 0.25 * Math.sin(t / 3) + 0.4 * kick + Math.random() * 0.08;
+      const level = 0.08 + 0.06 * Math.sin(t / 3) + 0.3 * kick + Math.random() * 0.05;
       res.write(`data: ${Math.round(Math.min(1, Math.max(0, level)) * 100)}\n\n`);
     }, 50);
     req.on('close', () => clearInterval(timer));

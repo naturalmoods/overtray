@@ -672,10 +672,13 @@ function tickColor(index, glint = 0) {
 // further it reaches towards the set volume. Fast to rise, slow to fall, so it flows instead of
 // flickering, even though the readings arrive only ~20 times a second over the network.
 const TICK_GLINT = [240, 253, 200];
-const BEAT_RISE_MS = 70;
-const BEAT_FALL_MS = 420;
+const BEAT_RISE_MS = 50;
+const BEAT_FALL_MS = 180;
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+// Below this the meter counts as quiet: background hiss must not be blown up to full pulses.
+const METER_FLOOR = 0.05;
 let meter = null;
+let meterPeak = METER_FLOOR;
 let beat = 0;
 let beatTarget = 0;
 let beatFrame = 0;
@@ -687,7 +690,11 @@ function syncMeter() {
     meter = new EventSource('/api/meter');
     meter.addEventListener('message', (event) => {
       const level = Number(event.data) / 100;
-      setBeatTarget(Number.isFinite(level) ? Math.min(1, Math.max(0, level)) : 0);
+      if (!Number.isFinite(level)) return;
+      // Auto gain: each reading is measured against the recent loudest one (fading ~10% a second
+      // at 20 readings a second), so quiet and loud music both pulse over the whole range.
+      meterPeak = Math.max(level, meterPeak * 0.995, METER_FLOOR);
+      setBeatTarget(Math.min(1, Math.max(0, level / meterPeak)));
     });
   } else if (!wanted && meter) {
     meter.close();
@@ -721,7 +728,7 @@ function paintBeat() {
     if (!tick.classList.contains('on')) return;
     // 0 at the start of the scale, 1 at the set volume; a soft edge of about a third of the arc.
     const along = lit ? index / lit : 0;
-    const glint = Math.min(1, Math.max(0, (beat * 1.2 - along) * 3)) * 0.7;
+    const glint = Math.min(1, Math.max(0, (beat * 1.4 - along) * 2.5)) * 0.95;
     tick.style.stroke = tickColor(index, glint);
   });
 }

@@ -820,8 +820,8 @@ body[data-link='live'] .link-screen {
   );
   filter: blur(22px);
   /* --beat: the PC's output level, smoothed in app.js; 0 in silence. */
-  opacity: calc(0.22 + var(--beat, 0) * 0.3);
-  scale: calc(1 + var(--beat, 0) * 0.05);
+  opacity: calc(0.22 + var(--beat, 0) * 0.6);
+  scale: calc(1 + var(--beat, 0) * 0.12);
   /* Short: the level already arrives smoothed, a long fade would only lag behind the music. */
   transition: opacity 120ms;
 }
@@ -836,6 +836,12 @@ body[data-link='live'] .link-screen {
   width: 100%;
   height: 100%;
   overflow: visible;
+  /* The lit ticks glow a little with the music. */
+  filter: drop-shadow(0 0 calc(var(--beat, 0) * 6px) rgba(198, 244, 50, calc(var(--beat, 0) * 0.55)));
+}
+
+.dial.muted .dial-ring {
+  filter: none;
 }
 
 .tick {
