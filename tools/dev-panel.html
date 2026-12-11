@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Overtray fake server – controls</title>
+    <link rel="stylesheet" href="/dev-panel.css">
+  </head>
+  <body>
+    <h1>Overtray fake server</h1>
+    <p>Phone page: <a href="/pair#testcode" target="overtray-phone">open and pair</a> (open it in a narrow window or DevTools device mode).</p>
+    <section>
+      <h2>Connection</h2>
+      <button type="button" data-post="/dev/down?seconds=4">Disconnect 4 s</button>
+      <button type="button" data-post="/dev/down?seconds=12">Disconnect 12 s</button>
+      <button type="button" data-post="/dev/revoke">Revoke pairing</button>
+    </section>
+    <section>
+      <h2>Notifications</h2>
+      <button type="button" data-post="/dev/notify">Send notification</button>
+      <button type="button" data-post="/dev/reset">Clear (PC restart)</button>
+    </section>
+    <section>
+      <h2>Audio</h2>
+      <button type="button" data-post="/dev/audio-unavailable">Toggle audio unavailable</button>
+    </section>
+    <p id="log" role="status"></p>
+    <script src="/dev-panel.js"></script>
+  </body>
+</html>

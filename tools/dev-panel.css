@@ -1,0 +1,9 @@
+body { margin: 0; padding: 24px; background: #0b1020; color: #e6edff; font: 15px/1.4 system-ui, sans-serif; }
+h1 { margin: 0 0 4px; font-size: 18px; }
+p { margin: 0 0 16px; color: #8a9cc2; }
+section { margin-bottom: 20px; }
+h2 { margin: 0 0 8px; color: #8a9cc2; font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; }
+button { margin: 0 8px 8px 0; padding: 10px 14px; border: 1px solid #2a3a66; border-radius: 10px; background: #141d38; color: inherit; font: inherit; cursor: pointer; }
+button:hover { background: #1c2850; }
+a { color: #93c5fd; }
+#log { color: #8a9cc2; font-family: ui-monospace, monospace; font-size: 13px; }

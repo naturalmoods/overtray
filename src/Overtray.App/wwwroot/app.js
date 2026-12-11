@@ -6,7 +6,6 @@ const STRINGS = {
     live: 'Live',
     disconnected: 'Disconnected',
     empty: 'No notifications yet',
-    offline: 'Disconnected. Waiting for the PC…',
     history: 'History',
     back: 'Back',
     audio: 'Audio output',
@@ -22,45 +21,22 @@ const STRINGS = {
     minutesAgo: '{n} min ago',
     hoursAgo: '{n} h ago',
     announce: 'New notification:',
-    newest: 'Newest',
-  },
-  hu: {
-    connecting: 'Kapcsolódás…',
-    live: 'Élő',
-    disconnected: 'Nincs kapcsolat',
-    empty: 'Még nincs értesítés',
-    offline: 'Nincs kapcsolat. Várom a PC-t…',
-    history: 'Előzmények',
-    back: 'Vissza',
-    audio: 'Hangkimenet',
-    audioUnavailable: 'Hangkimenet-váltás nem elérhető',
-    audioError: 'Nem sikerült átváltani a hangkimenetet.',
-    volume: 'Hangerő',
-    volumeError: 'Nem sikerült a hangerőt módosítani.',
-    mute: 'Némítás',
-    unmute: 'Feloldás',
-    notPaired: 'Nincs párosítva',
-    pairHint: 'Olvasd be a QR-kódot az Overtray tálcamenüjéből (Pair phone).',
-    now: 'most',
-    minutesAgo: '{n} perce',
-    hoursAgo: '{n} órája',
-    announce: 'Új értesítés:',
-    newest: 'Legújabb',
+    muted: 'Muted',
+    reconnect: 'Tap to reconnect',
   },
 };
 
-const lang = (navigator.language || '').toLowerCase().startsWith('hu') ? 'hu' : 'en';
-const locale = lang === 'hu' ? 'hu-HU' : 'en-US';
-const strings = STRINGS[lang];
 const VISIBLE = 3;
-const t = (key) => strings[key] ?? STRINGS.en[key] ?? key;
+const t = (key) => STRINGS.en[key] ?? key;
 
 const app = document.getElementById('app');
 const unpaired = document.getElementById('unpaired');
 const connection = document.getElementById('connection');
+const linkScreen = document.getElementById('link-screen');
+const linkBig = document.getElementById('link-big');
+const linkBigText = linkBig.querySelector('.sr-only');
 const connectionText = connection.lastElementChild;
 const empty = document.getElementById('empty');
-const emptyText = document.getElementById('empty-text');
 const latest = document.getElementById('latest');
 const historyOpen = document.getElementById('history-open');
 const historyPanel = document.getElementById('history');
@@ -68,10 +44,18 @@ const historyBar = document.getElementById('history-bar');
 const historyClose = document.getElementById('history-close');
 const historyList = document.getElementById('history-list');
 const audioControls = document.getElementById('audio-controls');
-const deviceSelect = document.getElementById('audio-device');
 const muteButton = document.getElementById('audio-mute');
-const volumeSlider = document.getElementById('audio-volume');
+const muteLabel = muteButton.querySelector('.sr-only');
+const muteState = muteButton.querySelector('.mute-label');
+const dial = document.getElementById('dial');
+const dialTicks = document.getElementById('dial-ticks');
+const dialPointer = document.getElementById('dial-pointer');
+const dialCaption = document.getElementById('dial-caption');
 const volumeValue = document.getElementById('audio-volume-value');
+const outputOpen = document.getElementById('output-open');
+const outputName = document.getElementById('output-name');
+const outputSheet = document.getElementById('output-sheet');
+const outputList = document.getElementById('output-list');
 const audioUnavailable = document.getElementById('audio-unavailable');
 const audioError = document.getElementById('audio-error');
 const announcer = document.getElementById('announcer');
@@ -93,14 +77,25 @@ let audioErrorTimer = 0;
 let queuedVolume = null;
 let volumeSending = false;
 let volumeHeld = false;
+// Volume shown on the dial, 0–100. While the user turns the dial it leads the PC's value.
+let volumeLevel = 0;
+
+// The dial sweeps 270°, from -135° (0 %) to +135° (100 %); the gap sits at the bottom.
+const DIAL_SWEEP = 270;
+const DIAL_TICKS = 55;
+// Colours come from the palette in style.css (6-digit hex variables), so a palette change reaches the animations too.
+const cssColor = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const rgbOf = (name) => cssColor(name).match(/[0-9a-f]{2}/gi).map((pair) => parseInt(pair, 16));
+const TICK_FROM = rgbOf('--accent-solid');
+const TICK_TO = rgbOf('--accent-2');
 
 function applyI18n() {
-  document.documentElement.lang = lang;
   for (const element of document.querySelectorAll('[data-i18n]')) {
     element.textContent = t(element.dataset.i18n);
   }
   historyPanel.setAttribute('aria-label', t('history'));
-  volumeSlider.setAttribute('aria-label', t('volume'));
+  dial.setAttribute('aria-label', t('volume'));
+  historyOpen.title = t('history');
 }
 
 function parseJson(data) {
@@ -131,7 +126,7 @@ function formatTime(value) {
   if (diff < 90 * 60_000) return t('minutesAgo').replace('{n}', String(Math.round(diff / 60_000)));
   if (diff < 22 * 3_600_000) return t('hoursAgo').replace('{n}', String(Math.round(diff / 3_600_000)));
   const sameDay = date.toDateString() === new Date().toDateString();
-  return date.toLocaleString(locale, sameDay
+  return date.toLocaleString('en-US', sameDay
     ? { hour: '2-digit', minute: '2-digit' }
     : { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
@@ -145,11 +140,7 @@ function buildCard(notification, className) {
   const appName = document.createElement('span');
   appName.className = 'card-app';
   appName.textContent = notification.app ?? '';
-  const time = document.createElement('time');
-  time.className = 'card-time';
-  time.dateTime = notification.time ?? '';
-  time.textContent = formatTime(notification.time);
-  head.append(appName, time);
+  head.append(appName, buildTime(notification.time));
 
   const lines = document.createElement('div');
   lines.className = 'card-lines';
@@ -161,6 +152,38 @@ function buildCard(notification, className) {
 
   card.append(head, lines);
   return card;
+}
+
+function buildTime(value) {
+  const time = document.createElement('time');
+  time.className = 'card-time';
+  time.dateTime = value ?? '';
+  time.textContent = formatTime(value);
+  return time;
+}
+
+// Older notifications: app name and time, then one line of text under it.
+function buildRow(notification) {
+  const row = document.createElement('article');
+  row.className = 'row-card';
+  const lines = Array.isArray(notification.lines) ? notification.lines.map(String) : [];
+  const head = document.createElement('div');
+  head.className = 'card-head';
+  const app = document.createElement('span');
+  app.className = 'card-app';
+  app.textContent = notification.app ?? '';
+  head.append(app, buildTime(notification.time));
+  const text = document.createElement('p');
+  text.className = 'row-text';
+  const title = document.createElement('span');
+  title.className = 'row-title';
+  title.textContent = lines[0] ?? '';
+  const rest = document.createElement('span');
+  rest.className = 'row-rest';
+  rest.textContent = lines.slice(1).join(' ');
+  text.append(title, rest);
+  row.append(head, text);
+  return row;
 }
 
 function announce(notification) {
@@ -183,28 +206,30 @@ function renderLatest(animate) {
   latest.hidden = !notification;
   latest.replaceChildren(...notifications.slice(0, VISIBLE).map((item, index) => {
     const entry = document.createElement('li');
-    const card = buildCard(item, index === 0 ? 'card feed-card newest' : 'card feed-card');
-    if (index === 0) {
-      const badge = document.createElement('span');
-      badge.className = 'newest-badge';
-      badge.textContent = t('newest');
-      card.firstElementChild.insertBefore(badge, card.querySelector('.card-time'));
-    }
-    entry.append(card);
+    entry.append(index === 0 ? buildCard(item, 'card feed-card newest') : buildRow(item));
     return entry;
   }));
-  if (notification) {
-    if (animate) {
-      latest.querySelector('.newest').classList.add('flash');
-      vibrate();
-      announce(notification);
-    }
-  } else {
-    emptyText.textContent = live ? t('empty') : t('offline');
+  if (notification && animate) {
+    latest.querySelector('.newest').classList.add('flash');
+    vibrate();
+    announce(notification);
   }
   empty.hidden = Boolean(notification);
+  fitLatest();
+  revealParts([...latest.children]);
   // History only adds something once there are more notifications than the stage shows.
   historyOpen.hidden = notifications.length <= VISIBLE;
+}
+
+// Older rows that do not fit completely are hidden rather than cut in half.
+function fitLatest() {
+  const rows = [...latest.children];
+  for (const row of rows) row.hidden = false;
+  if (latest.hidden) return;
+  const limit = latest.getBoundingClientRect().bottom + 0.5;
+  for (const row of rows.slice(1)) {
+    if (row.getBoundingClientRect().bottom > limit) row.hidden = true;
+  }
 }
 
 function renderHistory() {
@@ -216,11 +241,207 @@ function renderHistory() {
   if (!notifications.length) closeHistory(false);
 }
 
+// The chain closing. Connecting is the only slow part: the halves wait pulled back, drifting
+// and pulsing. On connect everything is quick and overlapping, with no pause between steps:
+// the halves slide fast into each other, the turn onto the diagonal (going green, the bar filling
+// in) starts while they are still sliding, and the shrink and the light start while it turns.
+// From red the halves first snap back and turn yellow, flowing straight into the slide.
+const PULL_MS = 200;
+const SLIDE_MS = 320;
+const TURN_AT = 0.55; // share of the slide after which the turn starts
+const TURN_MS = 400;
+const SHRINK_AT_TURN = 0.45; // share of the turn after which the shrink starts
+const SLIDE_EASE = 'cubic-bezier(0.7, 0, 0.3, 1)';
+const TURN_EASE = 'cubic-bezier(0.6, 0, 0.4, 1)';
+const PULLED = 4;
+
+const clamp01 = (t) => Math.min(1, Math.max(0, t));
+
+// Plays the join on the big link and returns when the shrink should start, in ms
+// (0 with reduced motion).
+function playJoin() {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return 0;
+  const icon = linkBig.querySelector('.connection-icon');
+  const left = icon.querySelector('.link-left');
+  const right = icon.querySelector('.link-right');
+  const bar = icon.querySelector('.link-bar');
+  const spark = icon.querySelector('.link-spark');
+  const startX = (part) => new DOMMatrix(getComputedStyle(part).transform).m41;
+  const fromColor = getComputedStyle(icon).color;
+  const warn = cssColor('--warn');
+  const good = cssColor('--good');
+  const glow = rgbOf('--good').join(', ');
+  const fromRed = linkBig.dataset.state !== 'connecting';
+  const slideAt = fromRed ? PULL_MS * 0.75 : 0;
+  const turnAt = slideAt + SLIDE_MS * TURN_AT;
+
+  for (const [part, sign] of [[left, -1], [right, 1]]) {
+    const from = startX(part);
+    if (fromRed) {
+      // Snap back, already speeding up into the slide at the end.
+      part.animate([
+        { transform: `translateX(${from}px)` },
+        { transform: `translateX(${sign * PULLED}px)` },
+      ], { duration: slideAt, easing: 'cubic-bezier(0.3, 0.6, 0.6, 1)' });
+    }
+    part.animate([
+      { transform: `translateX(${fromRed ? sign * PULLED : from}px)` },
+      { transform: 'translateX(0px)' },
+    ], { duration: SLIDE_MS, delay: slideAt, easing: SLIDE_EASE, fill: 'backwards' });
+  }
+
+  if (fromRed) {
+    icon.animate([{ color: fromColor }, { color: warn }], { duration: slideAt, fill: 'forwards' });
+    spark.animate([{ opacity: 1 }, { opacity: 0 }], { duration: slideAt });
+  }
+  if (!fromRed) icon.animate([{ color: warn }, { color: warn }], { duration: turnAt });
+  icon.animate([
+    { transform: 'rotate(0deg)', filter: `drop-shadow(0 0 0 rgba(${glow}, 0))` },
+    { transform: 'rotate(-45deg)', filter: `drop-shadow(0 0 8px rgba(${glow}, 0.7))` },
+  ], { duration: TURN_MS, delay: turnAt, easing: TURN_EASE, fill: 'both' });
+  icon.animate([{ color: warn }, { color: good }], { duration: TURN_MS, delay: turnAt, easing: TURN_EASE, fill: 'forwards' });
+  bar.animate([
+    { opacity: 0, transform: 'scaleX(0)' },
+    { opacity: 1, transform: 'scaleX(1)' },
+  ], { duration: TURN_MS * 0.7, delay: turnAt - 40, easing: 'cubic-bezier(0.2, 0.9, 0.3, 1)', fill: 'backwards' });
+  return turnAt + TURN_MS * SHRINK_AT_TURN;
+}
+
+// After the join: as the link turns green it shrinks away (slow start, fast end). From that point
+// a ring of green light grows out of the middle as a soft circle, slowing as
+// it reaches the edges, its soft trail lingering and fading. Each part of the page fades in and
+// scales up when the ring reaches it.
+const SHRINK_MS = 440;
+const RING_MS = 1100; // time for the light to grow to its full size
+const RING_FADE_MS = 900;
+const RING_STEPS = 30;
+const REVEAL_EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
+const ringGrow = (t) => 1 - (1 - t) ** 2; // quick out of the middle, a light ease at the edges
+const ringTimeFor = (size) => 1 - Math.sqrt(1 - clamp01(size)); // inverse of ringGrow
+
+// When the ring started (performance.now() time); parts drawn while it grows, such as the cards
+// rebuilt by the first state refresh, still wait for it.
+let revealRingAt = -Infinity;
+// The light circle's final radius in pixels: just past the screen corners.
+let ringRadius = 1;
+
+function sizeRing() {
+  // The soft edge must clear the corners before the mask is dropped.
+  ringRadius = Math.hypot(window.innerWidth / 2, window.innerHeight / 2) + REVEAL_FEATHER;
+  const ring = document.getElementById('sweep-ring');
+  ring.style.width = `${2 * ringRadius}px`;
+  ring.style.height = `${2 * ringRadius}px`;
+  ring.style.margin = `${-ringRadius}px 0 0 ${-ringRadius}px`;
+}
+
+const REVEAL_FEATHER = 110; // px of soft edge on the circular mask
+const REVEAL_GAP = 70; // ms at least between two parts sliding in
+
+function revealParts(parts) {
+  const now = performance.now();
+  if (now > revealRingAt + RING_MS + 800) return;
+  const halfWidth = window.innerWidth / 2;
+  const halfHeight = window.innerHeight / 2;
+  const timed = [];
+  for (const part of parts) {
+    if (!part || part.closest('[hidden]')) continue;
+    const box = part.getBoundingClientRect();
+    if (!box.height) continue;
+    // When the circle's soft edge reaches the part's centre.
+    const centreX = box.left + box.width / 2 - halfWidth;
+    const centreY = box.top + box.height / 2 - halfHeight;
+    const distance = Math.hypot(centreX, centreY) + REVEAL_FEATHER * 0.5;
+    timed.push({ part, reach: ringTimeFor(distance / ringRadius) * RING_MS });
+  }
+  // Staggered: in the order the circle reaches them, never two at once.
+  timed.sort((a, b) => a.reach - b.reach);
+  let last = -Infinity;
+  for (const item of timed) {
+    const reach = Math.max(item.reach, last + REVEAL_GAP);
+    last = reach;
+    item.part.animate([
+      { opacity: 0, transform: 'translateY(22px)' },
+      { opacity: 1, transform: 'translateY(0)' },
+    ], { duration: 650, delay: revealRingAt + reach - now, easing: REVEAL_EASE, fill: 'backwards' });
+  }
+}
+
+function revealApp(shrinkAt) {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  // The light starts while the link is still shrinking.
+  const ringStart = shrinkAt + SHRINK_MS * 0.5;
+  sizeRing();
+  linkScreen.animate([
+    { transform: 'scale(1)', opacity: 1 },
+    { transform: 'scale(0)', opacity: 1, offset: 0.85 },
+    { transform: 'scale(0)', opacity: 0 },
+  ], { duration: SHRINK_MS, delay: shrinkAt, easing: 'cubic-bezier(0.55, 0, 1, 0.45)', fill: 'both' });
+
+  // The same growth drives the green glow and the page's circular mask, so the glow sits on the
+  // mask's soft edge.
+  const total = RING_MS + RING_FADE_MS;
+  const glow = [];
+  const mask = [];
+  for (let step = 0; step <= RING_STEPS; step += 1) {
+    const t = step / RING_STEPS;
+    const grow = ringGrow(t);
+    glow.push({ offset: (t * RING_MS) / total, transform: `scale(${grow.toFixed(4)})`, opacity: 1 });
+    mask.push({ '--reveal-r': `${(grow * ringRadius).toFixed(1)}px` });
+  }
+  glow.push({ offset: 1, transform: 'scale(1)', opacity: 0, easing: 'ease-out' });
+  glow[glow.length - 2].easing = 'ease-out';
+  document.getElementById('sweep-ring').animate(glow, { duration: total, delay: ringStart });
+  app.style.setProperty('--reveal-feather', `${REVEAL_FEATHER}px`);
+  app.classList.add('revealing');
+  const masking = app.animate(mask, { duration: RING_MS, delay: ringStart, fill: 'backwards' });
+  masking.finished.then(() => app.classList.remove('revealing'), () => {});
+
+  revealRingAt = performance.now() + ringStart;
+  revealParts([
+    document.querySelector('.topbar'),
+    ...latest.children,
+    document.getElementById('empty'),
+    dial,
+    outputOpen,
+    muteButton,
+    audioUnavailable,
+  ]);
+}
+
+// One state for both link icons (the big one on the connection screen, the small one in the
+// top bar) and for the page: the page only shows while live.
+function setLinkState(state) {
+  // Leftover join and reveal animations (some hold their end state) must not cover the new state.
+  if (state !== 'live') {
+    for (const animation of linkBig.getAnimations({ subtree: true })) animation.cancel();
+    for (const animation of app.getAnimations()) animation.cancel();
+    app.classList.remove('revealing');
+  }
+  const text = t({ live: 'live', down: 'disconnected', connecting: 'connecting' }[state]);
+  connection.dataset.state = state;
+  linkBig.dataset.state = state;
+  // Tapping the big link retries right away instead of waiting for the backoff. The small one in
+  // the top bar is only seen while live, so it is a plain status icon.
+  linkBig.setAttribute('aria-disabled', String(state === 'live'));
+  linkBig.title = state === 'down' ? t('reconnect') : '';
+  connectionText.textContent = text;
+  linkBigText.textContent = text;
+  document.body.dataset.link = state;
+}
+
 function setLive(value) {
+  const joined = value && !live;
+  const wasLive = live;
   live = value;
-  connection.dataset.state = value ? 'live' : 'down';
-  connectionText.textContent = value ? t('live') : t('disconnected');
-  if (!notifications.length) emptyText.textContent = value ? t('empty') : t('offline');
+  if (joined) {
+    revealApp(playJoin());
+  } else if (!value && wasLive) {
+    closeOutputSheet(false);
+    closeHistory(false);
+    linkScreen.getAnimations().forEach((animation) => animation.cancel());
+    linkScreen.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, easing: 'ease-out' });
+  }
+  setLinkState(value ? 'live' : 'down');
 }
 
 function openHistory() {
@@ -240,12 +461,18 @@ function closeHistory(refocus = true) {
   if (refocus) historyOpen.focus({ preventScroll: true });
 }
 
+function deviceName(id) {
+  const device = audio.devices.find((item) => item && item.id === id);
+  return device ? (device.name ?? device.id) : '';
+}
+
 function renderAudio() {
   audioUnavailable.hidden = audio.available;
   audioControls.hidden = !audio.available;
   if (!audio.available) {
     audioSignature = '';
-    deviceSelect.replaceChildren();
+    outputList.replaceChildren();
+    closeOutputSheet(false);
     return;
   }
 
@@ -253,19 +480,135 @@ function renderAudio() {
   const signature = devices.map((device) => `${device.id}\u0000${device.name ?? ''}`).join('\u0001');
   if (signature !== audioSignature) {
     audioSignature = signature;
-    deviceSelect.replaceChildren(...devices.map((device) => new Option(device.name ?? device.id, device.id)));
+    outputList.replaceChildren(...devices.map((device) => {
+      const item = document.createElement('li');
+      const option = document.createElement('button');
+      option.type = 'button';
+      option.className = 'output-option';
+      option.dataset.id = device.id;
+      const mark = document.createElement('span');
+      mark.className = 'output-mark';
+      mark.setAttribute('aria-hidden', 'true');
+      const name = document.createElement('span');
+      name.textContent = device.name ?? device.id;
+      option.append(mark, name);
+      item.append(option);
+      return item;
+    }));
   }
-  if (!pendingAudioId) deviceSelect.value = audio.defaultId ?? '';
-  deviceSelect.disabled = Boolean(pendingAudioId);
+  const shownId = pendingAudioId ?? audio.defaultId;
+  for (const option of outputList.querySelectorAll('.output-option')) {
+    const current = option.dataset.id === shownId;
+    option.classList.toggle('current', current);
+    option.classList.toggle('pending', option.dataset.id === pendingAudioId);
+    option.setAttribute('aria-current', String(current));
+    option.disabled = Boolean(pendingAudioId);
+  }
+  outputName.textContent = deviceName(shownId) || '—';
+  outputOpen.classList.toggle('pending', Boolean(pendingAudioId));
 
   const hasDefault = audio.defaultId !== null;
-  volumeSlider.disabled = !hasDefault;
+  dial.classList.toggle('disabled', !hasDefault);
+  dial.setAttribute('aria-disabled', String(!hasDefault));
   muteButton.disabled = !hasDefault;
-  // While the user drags or a change is in flight, the slider is the source of truth.
-  if (!volumeHeld && !volumeSending) volumeSlider.value = String(Math.round(audio.volume * 100));
-  volumeValue.textContent = `${volumeSlider.value}%`;
-  muteButton.textContent = t(audio.muted ? 'unmute' : 'mute');
+  // While the user turns the dial or a change is in flight, the dial is the source of truth.
+  if (!volumeHeld && !volumeSending) volumeLevel = Math.round(audio.volume * 100);
+  renderDial();
+  muteLabel.textContent = t(audio.muted ? 'unmute' : 'mute');
+  muteButton.setAttribute('aria-pressed', String(audio.muted));
+  muteButton.title = muteLabel.textContent;
+  muteState.textContent = t(audio.muted ? 'muted' : 'mute');
   muteButton.classList.toggle('muted', audio.muted);
+  dial.classList.toggle('muted', audio.muted);
+  dialCaption.textContent = t(audio.muted ? 'muted' : 'volume');
+}
+
+function buildDialTicks() {
+  const ticks = [];
+  for (let index = 0; index < DIAL_TICKS; index += 1) {
+    const tick = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    const major = index % 9 === 0 || index === DIAL_TICKS - 1;
+    tick.setAttribute('x1', '100');
+    tick.setAttribute('x2', '100');
+    tick.setAttribute('y1', major ? '4' : '7');
+    tick.setAttribute('y2', '17');
+    const angle = -DIAL_SWEEP / 2 + (DIAL_SWEEP * index) / (DIAL_TICKS - 1);
+    tick.setAttribute('transform', `rotate(${angle.toFixed(2)} 100 100)`);
+    tick.setAttribute('class', major ? 'tick major' : 'tick');
+    ticks.push(tick);
+  }
+  dialTicks.replaceChildren(...ticks);
+}
+
+function tickColor(index) {
+  const mix = index / (DIAL_TICKS - 1);
+  const channel = (from, to) => Math.round(from + (to - from) * mix);
+  return `rgb(${channel(TICK_FROM[0], TICK_TO[0])} ${channel(TICK_FROM[1], TICK_TO[1])} ${channel(TICK_FROM[2], TICK_TO[2])})`;
+}
+
+function renderDial() {
+  const lit = Math.round((volumeLevel / 100) * (DIAL_TICKS - 1));
+  [...dialTicks.children].forEach((tick, index) => {
+    const on = volumeLevel > 0 && index <= lit;
+    tick.classList.toggle('on', on);
+    tick.style.stroke = on ? tickColor(index) : '';
+  });
+  dialPointer.style.transform = `rotate(${(-DIAL_SWEEP / 2 + (DIAL_SWEEP * volumeLevel) / 100).toFixed(1)}deg)`;
+  dial.style.setProperty('--level', String(volumeLevel / 100));
+  volumeValue.textContent = String(volumeLevel);
+  dial.setAttribute('aria-valuenow', String(volumeLevel));
+  dial.setAttribute('aria-valuetext', `${volumeLevel}%`);
+}
+
+function setVolumeLevel(value) {
+  const next = Math.min(100, Math.max(0, Math.round(value)));
+  if (next === volumeLevel) return;
+  volumeLevel = next;
+  renderDial();
+  sendVolume(volumeLevel / 100);
+}
+
+// Angle of a point around the dial centre: 0° at the top, clockwise positive, -180..180.
+function dialAngle(event) {
+  const box = dial.getBoundingClientRect();
+  const dx = event.clientX - (box.left + box.width / 2);
+  const dy = event.clientY - (box.top + box.height / 2);
+  return { angle: (Math.atan2(dx, -dy) * 180) / Math.PI, distance: Math.hypot(dx, dy) / (box.width / 2) };
+}
+
+// Level under a point of the ring; below 0 or above 100 in the bottom gap.
+const levelAt = (angle) => ((angle + DIAL_SWEEP / 2) / DIAL_SWEEP) * 100;
+
+// A drag turns the dial by how far the finger moved, clamped at the ends, instead of following
+// the finger's position: dragging past an end and around the bottom gap must not jump the
+// volume from one end of the scale to the other.
+let dragAngle = 0;
+let dragLevel = 0;
+
+function dragDial(angle, distance) {
+  const turn = ((angle - dragAngle + 540) % 360) - 180;
+  dragAngle = angle;
+  // Through the centre the angle flips; ignore that part of the move.
+  if (distance < 0.42) return;
+  dragLevel = Math.min(100, Math.max(0, dragLevel + (turn / DIAL_SWEEP) * 100));
+  setVolumeLevel(dragLevel);
+}
+
+function openOutputSheet() {
+  if (!audio.available || outputOpen.disabled) return;
+  app.inert = true;
+  outputSheet.classList.add('open');
+  outputSheet.setAttribute('aria-hidden', 'false');
+  (outputList.querySelector('.output-option.current') ?? outputList.querySelector('.output-option'))?.focus({ preventScroll: true });
+}
+
+function closeOutputSheet(refocus = true) {
+  if (!outputSheet.classList.contains('open')) return false;
+  app.inert = false;
+  outputSheet.classList.remove('open');
+  outputSheet.setAttribute('aria-hidden', 'true');
+  if (refocus) outputOpen.focus({ preventScroll: true });
+  return true;
 }
 
 function showAudioError(key = 'audioError') {
@@ -296,8 +639,9 @@ async function selectDevice(deviceId) {
   try {
     await postJson('/api/audio/default', { deviceId });
     pendingAudioId = null;
-    // Keep showing the chosen device; the confirming audio event re-renders the real default.
-    deviceSelect.disabled = false;
+    // Keep showing the chosen device until the confirming audio event re-renders the real default.
+    audio.defaultId = deviceId;
+    renderAudio();
   } catch {
     pendingAudioId = null;
     showAudioError();
@@ -368,6 +712,7 @@ function showUnpaired() {
   }
   closeHistory(false);
   app.hidden = true;
+  linkScreen.hidden = true;
   unpaired.hidden = false;
 }
 
@@ -406,6 +751,22 @@ function scheduleReconnect() {
     if (!stopped) connectEvents();
   }, reconnectDelay);
   reconnectDelay = Math.min(reconnectDelay * 2, 30_000);
+}
+
+// Tap on the connection icon: drop any waiting retry and connect now.
+function reconnectNow() {
+  if (stopped || live) return;
+  clearTimeout(reconnectTimer);
+  reconnectTimer = 0;
+  reconnectDelay = 2000;
+  if (source) {
+    source.close();
+    source = null;
+  }
+  setLinkState('connecting');
+  refresh().then(() => {
+    if (!stopped) connectEvents();
+  });
 }
 
 function connectEvents() {
@@ -483,25 +844,66 @@ async function keepAwake() {
 function init() {
   applyI18n();
 
-  deviceSelect.addEventListener('change', () => selectDevice(deviceSelect.value));
+  new ResizeObserver(() => fitLatest()).observe(document.getElementById('stage'));
+  buildDialTicks();
+  renderDial();
   muteButton.addEventListener('click', toggleMute);
-  volumeSlider.addEventListener('input', () => {
-    volumeValue.textContent = `${volumeSlider.value}%`;
-    sendVolume(Number(volumeSlider.value) / 100);
+
+  dial.addEventListener('pointerdown', (event) => {
+    if (dial.classList.contains('disabled')) return;
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    const { angle, distance } = dialAngle(event);
+    // The centre readout and the bottom gap are dead zones, so a tap there does not jump the volume.
+    const level = levelAt(angle);
+    if (distance < 0.42 || level < 0 || level > 100) return;
+    event.preventDefault();
+    dial.setPointerCapture(event.pointerId);
+    volumeHeld = true;
+    dial.classList.add('held');
+    dragAngle = angle;
+    dragLevel = level;
+    setVolumeLevel(level);
   });
-  volumeSlider.addEventListener('pointerdown', () => { volumeHeld = true; });
+  dial.addEventListener('pointermove', (event) => {
+    if (!volumeHeld || !dial.hasPointerCapture(event.pointerId)) return;
+    const { angle, distance } = dialAngle(event);
+    dragDial(angle, distance);
+  });
   const releaseVolume = () => {
     if (!volumeHeld) return;
     volumeHeld = false;
+    dial.classList.remove('held');
     renderAudio();
   };
-  window.addEventListener('pointerup', releaseVolume);
-  window.addEventListener('pointercancel', releaseVolume);
+  dial.addEventListener('pointerup', releaseVolume);
+  dial.addEventListener('pointercancel', releaseVolume);
+  dial.addEventListener('keydown', (event) => {
+    if (dial.classList.contains('disabled')) return;
+    const steps = { ArrowUp: 2, ArrowRight: 2, ArrowDown: -2, ArrowLeft: -2, PageUp: 10, PageDown: -10 };
+    if (event.key in steps) setVolumeLevel(volumeLevel + steps[event.key]);
+    else if (event.key === 'Home') setVolumeLevel(0);
+    else if (event.key === 'End') setVolumeLevel(100);
+    else return;
+    event.preventDefault();
+  });
 
+  outputOpen.addEventListener('click', openOutputSheet);
+  document.getElementById('output-scrim').addEventListener('click', () => closeOutputSheet());
+  outputList.addEventListener('click', (event) => {
+    const option = event.target.closest('.output-option');
+    if (!option || option.disabled) return;
+    selectDevice(option.dataset.id);
+    closeOutputSheet();
+  });
+  trackSwipe(document.getElementById('output-handle').parentElement, (delta) => {
+    if (delta > 60) closeOutputSheet();
+  });
+
+  linkBig.addEventListener('click', reconnectNow);
   historyOpen.addEventListener('click', openHistory);
   historyClose.addEventListener('click', () => closeHistory());
   document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') closeHistory();
+    if (event.key === 'Escape' && !closeOutputSheet()) closeHistory();
   });
 
   trackSwipe(document.getElementById('stage'), (delta) => {
