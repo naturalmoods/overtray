@@ -241,6 +241,12 @@ async function route(req, res) {
     return send(res, 200, await readFile(join(ROOT, 'icons/icon-192.png')), 'image/png');
   }
 
+  // Show desktop on the PC: nothing to do here, the page only needs the answer.
+  if (req.method === 'POST' && path === '/api/pc/desktop') {
+    console.log('show desktop');
+    return send(res, 204);
+  }
+
   // A made-up output level, 20 readings a second: a beat on top of a slow swell, like music.
   if (req.method === 'GET' && path === '/api/meter') {
     res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' });

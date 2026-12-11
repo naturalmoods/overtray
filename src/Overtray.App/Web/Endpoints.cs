@@ -30,6 +30,7 @@ internal static class Endpoints
         app.MapPost("/api/audio/volume", SetVolumeAsync);
         app.MapGet("/api/icons/{id}", GetIcon);
         app.MapGet("/api/meter", MeterAsync);
+        app.MapPost("/api/pc/desktop", ToggleDesktop);
         app.MapGet("/api/system", (SystemStats stats) => Results.Json(stats.Read(), OvertrayJson.Options));
         app.MapGet("/healthz", () => Results.Ok());
     }
@@ -175,6 +176,15 @@ internal static class Endpoints
             while (subscription.Events.TryRead(out var evt))
                 await WriteAsync(response, EventText(evt), stop);
         }
+    }
+
+    private static IResult ToggleDesktop(HttpContext context)
+    {
+        // Same CSRF guard as the audio endpoints: JSON only, which a cross-site form cannot send.
+        if (!context.Request.HasJsonContentType())
+            return Results.StatusCode(StatusCodes.Status415UnsupportedMediaType);
+
+        return DesktopActions.ToggleDesktop() ? Results.NoContent() : Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
     }
 
     // The output's peak level as 0..100, about 20 times a second while it changes. A stream of its
