@@ -659,19 +659,17 @@ function buildDialTicks() {
   dialTicks.replaceChildren(...ticks);
 }
 
-const mixRgb = (from, to, amount) => from.map((value, channel) => Math.round(value + (to[channel] - value) * amount));
-const rgbText = ([r, g, b]) => `rgb(${r} ${g} ${b})`;
-
-function tickColor(index, glint = 0) {
-  const base = mixRgb(TICK_FROM, TICK_TO, index / (DIAL_TICKS - 1));
-  return rgbText(glint > 0 ? mixRgb(base, TICK_GLINT, glint) : base);
+function tickColor(index) {
+  const mix = index / (DIAL_TICKS - 1);
+  const channel = (from, to) => Math.round(from + (to - from) * mix);
+  return `rgb(${channel(TICK_FROM[0], TICK_TO[0])} ${channel(TICK_FROM[1], TICK_TO[1])} ${channel(TICK_FROM[2], TICK_TO[2])})`;
 }
 
 // ---------- Level meter: the dial breathes with what the PC plays ----------
-// The halo swells with the level, and a soft light runs along the lit ticks: the louder, the
-// further it reaches towards the set volume. Fast to rise, slow to fall, so it flows instead of
-// flickering, even though the readings arrive only ~20 times a second over the network.
-const TICK_GLINT = [240, 253, 200];
+// The lit ticks reach outwards with the level, each swaying at its own pace, and the halo
+// swells a little. Fast to rise, slower to fall, so it flows instead of flickering, even though
+// the readings arrive only ~20 times a second over the network.
+const TICK_JUMP = 4; // viewBox units (the ring is 200 wide, a tick 10–13 long)
 const BEAT_RISE_MS = 50;
 const BEAT_FALL_MS = 180;
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -705,7 +703,7 @@ function syncMeter() {
 
 function setBeatTarget(level) {
   beatTarget = audio.muted ? 0 : level;
-  if (beatFrame || beatTarget === beat) return;
+  if (beatFrame || (beatTarget === 0 && beat === 0)) return;
   beatAt = performance.now();
   beatFrame = requestAnimationFrame(stepBeat);
 }
@@ -715,21 +713,25 @@ function stepBeat(now) {
   beatAt = now;
   const tau = beatTarget > beat ? BEAT_RISE_MS : BEAT_FALL_MS;
   beat += (beatTarget - beat) * (1 - Math.exp(-elapsed / tau));
-  const settled = Math.abs(beatTarget - beat) < 0.002;
-  if (settled) beat = beatTarget;
-  paintBeat();
-  beatFrame = settled ? 0 : requestAnimationFrame(stepBeat);
+  // Keeps running while there is sound: the sway moves even between two readings.
+  const silent = beatTarget === 0 && beat < 0.002;
+  if (silent) beat = 0;
+  paintBeat(now);
+  beatFrame = silent ? 0 : requestAnimationFrame(stepBeat);
 }
 
-function paintBeat() {
+function paintBeat(now = performance.now()) {
   dial.style.setProperty('--beat', beat.toFixed(3));
-  const lit = Math.round((volumeLevel / 100) * (DIAL_TICKS - 1));
+  const time = now / 1000;
   [...dialTicks.children].forEach((tick, index) => {
-    if (!tick.classList.contains('on')) return;
-    // 0 at the start of the scale, 1 at the set volume; a soft edge of about a third of the arc.
-    const along = lit ? index / lit : 0;
-    const glint = Math.min(1, Math.max(0, (beat * 1.4 - along) * 2.5)) * 0.95;
-    tick.style.stroke = tickColor(index, glint);
+    const outer = tick.classList.contains('major') ? 4 : 7;
+    let jump = 0;
+    if (beat > 0 && tick.classList.contains('on')) {
+      // Own pace and phase per tick, so the ring ripples instead of moving as one block.
+      const sway = 0.5 + 0.5 * Math.sin(time * (2.3 + (index % 7) * 0.45) + index * 1.7);
+      jump = beat * (0.35 + 0.65 * sway) * TICK_JUMP;
+    }
+    tick.setAttribute('y1', (outer - jump).toFixed(2));
   });
 }
 
