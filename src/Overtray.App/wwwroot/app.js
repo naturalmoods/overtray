@@ -865,6 +865,7 @@ async function readPcState() {
 
 function setPcMenu(open) {
   pcMenu.classList.toggle('open', open);
+  document.body.classList.toggle('pc-open', open);
   pcToggle.setAttribute('aria-expanded', String(open));
   for (const button of pcSatellites) button.inert = !open;
   if (open) readPcState();
