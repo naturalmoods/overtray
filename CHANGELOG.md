@@ -7,6 +7,15 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- The page behind the open PC menu dims and blurs; the plus circle has no ring.
+
+### Added
+
+- `AGENTS.md` (and `CLAUDE.md` pointing to it): notes for coding agents, with English as
+  the project language for code, docs, commits and pull requests.
+
 ## [0.1.0] - 2026-12-11
 
 The first installable build.

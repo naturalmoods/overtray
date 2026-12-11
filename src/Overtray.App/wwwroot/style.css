@@ -1196,6 +1196,25 @@ body[data-link='live'] .link-screen {
   filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.45));
 }
 
+/* While the menu is open the page behind it fades and blurs: it is not the place to act. */
+.pc-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  background: rgba(11, 10, 10, 0.55);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 300ms ease-out, visibility 0s linear 300ms;
+}
+
+body.pc-open .pc-scrim {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 300ms ease-out;
+}
+
 /* Only the shape matters: the filter repaints it in one colour. */
 .pc-blob {
   fill: #000;
@@ -1327,7 +1346,7 @@ body[data-link='live'] .link-screen {
   display: grid;
   place-items: center;
   padding: 0;
-  border: 1px solid var(--border-strong);
+  border: 0;
   border-radius: 50%;
   background: none;
   color: var(--accent);
