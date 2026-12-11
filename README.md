@@ -17,7 +17,7 @@ phone talks to the PC over your own Tailscale network.
   <img src="docs/screenshots/2-landscape.png" width="540" alt="The phone page in landscape">
 </p>
 
-The connection animation in full quality: [connect-animation.webm](docs/videos/connect-animation.webm).
+The connection animation as a video: [connect-animation.mp4](docs/videos/connect-animation.mp4).
 
 ## How it works
 

@@ -19,7 +19,7 @@ A program felülete (a telefonos oldal és a tálcamenü) angol nyelvű.
   <img src="docs/screenshots/2-landscape.png" width="540" alt="A telefonos oldal fekvő nézetben">
 </p>
 
-A csatlakozási animáció teljes minőségben: [connect-animation.webm](docs/videos/connect-animation.webm).
+A csatlakozási animáció videóként: [connect-animation.mp4](docs/videos/connect-animation.mp4).
 
 ## Hogyan működik
 
