@@ -1,73 +1,146 @@
 using System.Collections.Concurrent;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
-using Windows.ApplicationModel;
-using LogoSize = Windows.Foundation.Size;
 
 namespace Overtray.App.Windows;
 
-internal sealed record AppIcon(byte[] Bytes, string ContentType);
-
-// App logos for the phone page, read once per app name and kept in memory.
+// App icons for the phone page as PNG, read once per app name and kept in memory.
 internal sealed class AppIcons
 {
-    private const int MaxBytes = 256 * 1024;
+    private const int IconSize = 64;
+    private const int IconOnly = 0x4; // SIIGBF_ICONONLY
 
-    private readonly ConcurrentDictionary<string, AppIcon?> _icons = new(StringComparer.Ordinal);
-
-    private static ReadOnlySpan<byte> Png => [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
-
-    private static ReadOnlySpan<byte> Jpeg => [0xFF, 0xD8, 0xFF];
+    private readonly ConcurrentDictionary<string, byte[]?> _icons = new(StringComparer.Ordinal);
 
     // Derived from the app name, so an update or a burst summary of the same app finds the icon too.
     public static string KeyFor(string app) =>
         Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(app)))[..16];
 
-    public AppIcon? Get(string id) => _icons.TryGetValue(id, out var icon) ? icon : null;
+    public byte[]? Get(string id) => _icons.TryGetValue(id, out var png) ? png : null;
 
-    // The icon id when the app's logo is known, otherwise null.
+    // The icon id when the app's icon is known, otherwise null.
     public string? IdFor(string app)
     {
         var id = KeyFor(app);
         return Get(id) is null ? null : id;
     }
 
-    // Reads the logo the first time an app is seen. A failure is not retried, so an app without a
-    // logo is not asked again on every poll.
-    public async Task<string?> LoadAsync(string app, AppInfo? info)
+    // Reads the icon the first time an app is seen. A failure is not retried, so an app without an
+    // icon is not asked again on every poll.
+    public async Task<string?> LoadAsync(string app, string? appUserModelId)
     {
         var id = KeyFor(app);
         if (!_icons.ContainsKey(id))
-            _icons[id] = info is null ? null : await ReadAsync(info).ConfigureAwait(false);
+            _icons[id] = string.IsNullOrEmpty(appUserModelId) ? null : await ReadOnStaThreadAsync(appUserModelId).ConfigureAwait(false);
 
         return IdFor(app);
     }
 
-    private static async Task<AppIcon?> ReadAsync(AppInfo info)
+    // The Start menu entry of the app's AppUserModelId carries its icon, for Store and classic
+    // (Win32) apps alike. AppDisplayInfo.GetLogo has none for classic apps such as Thunderbird.
+    private static Task<byte[]?> ReadOnStaThreadAsync(string appUserModelId)
+    {
+        var done = new TaskCompletionSource<byte[]?>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        // Shell items want a single-threaded apartment; the polling loop runs on the thread pool.
+        var thread = new Thread(() => done.SetResult(Read(appUserModelId))) { IsBackground = true };
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        return done.Task;
+    }
+
+    private static byte[]? Read(string appUserModelId)
     {
         try
         {
-            var reference = info.DisplayInfo.GetLogo(new LogoSize(64, 64));
-            using var stream = await reference.OpenReadAsync().AsTask().ConfigureAwait(false);
-            if (stream.Size is 0 or > MaxBytes)
+            var iid = typeof(IShellItemImageFactory).GUID;
+            if (SHCreateItemFromParsingName($@"shell:AppsFolder\{appUserModelId}", IntPtr.Zero, ref iid, out var factory) != 0)
                 return null;
 
-            var bytes = new byte[stream.Size];
-            await using var input = stream.AsStreamForRead();
-            await input.ReadExactlyAsync(bytes).ConfigureAwait(false);
+            try
+            {
+                if (factory.GetImage(new NativeSize(IconSize, IconSize), IconOnly, out var bitmap) != 0)
+                    return null;
 
-            // The browser gets only PNG or JPEG, told apart by their signature rather than by what
-            // the stream claims.
-            if (bytes.AsSpan().StartsWith(Png))
-                return new AppIcon(bytes, "image/png");
-            if (bytes.AsSpan().StartsWith(Jpeg))
-                return new AppIcon(bytes, "image/jpeg");
-            return null;
+                try
+                {
+                    return ToPng(bitmap);
+                }
+                finally
+                {
+                    DeleteObject(bitmap);
+                }
+            }
+            finally
+            {
+                Marshal.ReleaseComObject(factory);
+            }
         }
         catch (Exception)
         {
-            // Uninstalled app, or an unpackaged one without a logo: the page shows the name only.
+            // Not in the Start menu (system toasts, removed apps): the page shows the name only.
             return null;
         }
     }
+
+    private static byte[]? ToPng(IntPtr bitmap)
+    {
+        if (GetObject(bitmap, Marshal.SizeOf<NativeBitmap>(), out var info) == 0
+            || info.BitsPixel != 32
+            || info.Bits == IntPtr.Zero)
+        {
+            return null;
+        }
+
+        // A 32-bit DIB section, premultiplied alpha, rows top-down (checked against Thunderbird and
+        // Calculator icons).
+        using var source = new Bitmap(info.Width, info.Height, info.WidthBytes, PixelFormat.Format32bppPArgb, info.Bits);
+        using var png = new Bitmap(info.Width, info.Height, PixelFormat.Format32bppArgb);
+        using (var graphics = Graphics.FromImage(png))
+            graphics.DrawImage(source, 0, 0, info.Width, info.Height);
+
+        using var stream = new MemoryStream();
+        png.Save(stream, ImageFormat.Png);
+        return stream.ToArray();
+    }
+
+    [ComImport]
+    [Guid("bcc18b79-ba16-442f-80c4-8a59c30c463b")]
+    [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IShellItemImageFactory
+    {
+        [PreserveSig]
+        int GetImage(NativeSize size, int flags, out IntPtr bitmap);
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private readonly record struct NativeSize(int Width, int Height);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativeBitmap
+    {
+        public int Type;
+        public int Width;
+        public int Height;
+        public int WidthBytes;
+        public ushort Planes;
+        public ushort BitsPixel;
+        public IntPtr Bits;
+    }
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    private static extern int SHCreateItemFromParsingName(
+        string path,
+        IntPtr bindContext,
+        ref Guid riid,
+        [MarshalAs(UnmanagedType.Interface)] out IShellItemImageFactory item);
+
+    [DllImport("gdi32.dll", EntryPoint = "GetObjectW", ExactSpelling = true)]
+    private static extern int GetObject(IntPtr handle, int size, out NativeBitmap bitmap);
+
+    [DllImport("gdi32.dll", ExactSpelling = true)]
+    private static extern bool DeleteObject(IntPtr handle);
 }

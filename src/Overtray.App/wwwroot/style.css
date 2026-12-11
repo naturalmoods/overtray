@@ -180,7 +180,6 @@ body[data-link='live'] .link-screen {
 
 /* Uppercase labels use the mono face. */
 .brand,
-.card-app,
 .card-count,
 .card-cleared,
 .card-time,
@@ -486,9 +485,12 @@ body[data-link='live'] .link-screen {
 }
 
 
+/* App names keep their own spelling (Thunderbird, not THUNDERBIRD). */
 .card-app {
   min-width: 0;
   overflow: hidden;
+  font-size: var(--fs-control);
+  font-weight: 600;
   color: var(--muted);
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1448,6 +1450,13 @@ body[data-link='live'] .link-screen {
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
   }
+}
+
+#detail-title {
+  font-family: inherit;
+  font-size: var(--fs-control);
+  letter-spacing: normal;
+  text-transform: none;
 }
 
 /* The detail sheet's title already names the app. */

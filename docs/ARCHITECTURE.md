@@ -82,7 +82,7 @@
   - source: `AppInfo.DisplayInfo.DisplayName`
   - time: `CreationTime`
   - text: `Notification.Visual.GetBinding(KnownNotificationBindings.ToastGeneric).GetTextElements()`, lines kept in their original order
-  - icon: `AppInfo.DisplayInfo.GetLogo(64×64)`, read once per app name and kept in memory (`AppIcons`); only PNG or JPEG, checked by signature. Windows hands a listener no images or buttons from the toast itself, so avatars and actions cannot be shown.
+  - icon: the Start menu entry `shell:AppsFolder\<AppInfo.AppUserModelId>` through `IShellItemImageFactory` (64×64, encoded as PNG), read once per app name on an STA thread and kept in memory (`AppIcons`). Unlike `AppDisplayInfo.GetLogo`, this works for classic Win32 apps such as Thunderbird too. Windows hands a listener no images or buttons from the toast itself, so avatars and actions cannot be shown.
 - De-duplication by ID and content hash. Same ID with changed content becomes a `notification-update` event.
 - An ID that disappears from the notification center (closed, cleared or expired on the PC) becomes a `notification-dismissed` event, unless the same content is still there under a new ID (an app that removed and re-added its toast).
 - Per-app burst limit (PhoneBox pattern): at most 10 items per 10 seconds, the rest summarized.
@@ -144,7 +144,7 @@ Every endpoint requires the session cookie, except `/pair`, `POST /api/pair` and
 | `GET /api/events` | SSE stream |
 | `POST /api/audio/default` | `{"deviceId":"..."}` → `202`, the result arrives as an `audio` event |
 | `POST /api/audio/volume` | `{"volume":0.5}` and/or `{"muted":true}` (default device, volume 0..1) → `202`, the result arrives as an `audio` event |
-| `GET /api/icons/{iconId}` | App logo (PNG or JPEG) for a notification's `iconId`, `404` when unknown; cached for a day |
+| `GET /api/icons/{iconId}` | App icon (PNG) for a notification's `iconId`, `404` when unknown; cached for a day |
 | `GET /healthz` | `200`, no body (tray and Tailscale checks) |
 
 `GET /api/state` response:

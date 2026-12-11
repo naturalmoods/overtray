@@ -1,7 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Overtray.Core.Events;
 using Overtray.Core.Notifications;
-using Windows.ApplicationModel;
 using Windows.Data.Xml.Dom;
 using Windows.UI.Notifications;
 using Windows.UI.Notifications.Management;
@@ -158,7 +157,7 @@ internal sealed class NotificationWatcher : IDisposable
             .AsTask()
             .ConfigureAwait(false);
 
-        var items = new List<(NotificationItem Item, AppInfo? Info)>(notifications.Count);
+        var items = new List<(NotificationItem Item, string? AppUserModelId)>(notifications.Count);
         foreach (var notification in notifications)
         {
             try
@@ -187,14 +186,14 @@ internal sealed class NotificationWatcher : IDisposable
         }
 
         var present = new List<long>(items.Count);
-        foreach (var (item, info) in items)
+        foreach (var (item, appUserModelId) in items)
         {
             present.Add(item.Id);
             switch (_dedup.Observe(item))
             {
                 case DedupResult.New:
                     if (_limiter.TryAcquire(item.App))
-                        _queue.PublishNotification(item with { IconId = await _icons.LoadAsync(item.App, info).ConfigureAwait(false) });
+                        _queue.PublishNotification(item with { IconId = await _icons.LoadAsync(item.App, appUserModelId).ConfigureAwait(false) });
                     break;
                 case DedupResult.Updated:
                     _queue.PublishNotificationUpdate(item with { IconId = _icons.IdFor(item.App) });
@@ -217,13 +216,14 @@ internal sealed class NotificationWatcher : IDisposable
         }
     }
 
-    private static (NotificationItem Item, AppInfo? Info) Map(UserNotification notification)
+    private static (NotificationItem Item, string? AppUserModelId) Map(UserNotification notification)
     {
         var app = "Unknown app";
-        AppInfo? info = null;
+        string? appUserModelId = null;
         try
         {
-            info = notification.AppInfo;
+            var info = notification.AppInfo;
+            appUserModelId = info.AppUserModelId;
             var name = info.DisplayInfo.DisplayName;
             if (!string.IsNullOrWhiteSpace(name))
                 app = name;
@@ -244,7 +244,7 @@ internal sealed class NotificationWatcher : IDisposable
             }
         }
 
-        return (new NotificationItem(notification.Id, app, notification.CreationTime, lines), info);
+        return (new NotificationItem(notification.Id, app, notification.CreationTime, lines), appUserModelId);
     }
 
     private NotificationAccess QueryAccess()

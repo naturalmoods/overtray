@@ -60,12 +60,12 @@ internal static class Endpoints
 
     private static IResult GetIcon(string id, HttpContext context, AppIcons icons)
     {
-        if (icons.Get(id) is not { } icon)
+        if (icons.Get(id) is not { } png)
             return Results.NotFound();
 
-        // The id stands for an app name, and the logo behind it does not change while the app runs.
+        // The id stands for an app name, and the icon behind it does not change while the app runs.
         context.Response.Headers.CacheControl = "private, max-age=86400";
-        return Results.Bytes(icon.Bytes, icon.ContentType);
+        return Results.Bytes(png, "image/png");
     }
 
     private static async Task<IResult> SetDefaultAsync(HttpContext context, AudioOutputService audio)
