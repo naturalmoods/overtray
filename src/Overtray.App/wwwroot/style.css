@@ -468,6 +468,8 @@ body[data-link='live'] .link-screen {
 }
 
 .latest {
+  /* The rows' offsetParent, so fitLatest can measure them against the list. */
+  position: relative;
   container: feed / inline-size;
   flex: 0 1 auto;
   display: flex;
@@ -484,6 +486,48 @@ body[data-link='live'] .link-screen {
   flex: none;
   display: flex;
   min-height: 0;
+}
+
+/* A group of notifications: the sheets under the card peek out at the bottom. Each sheet is
+   clipped to the strip below the card, so the translucent card never shows it through. */
+.latest > li[data-stack] {
+  --stack-step: 6px;
+  --stack-radius: var(--radius-control);
+  position: relative;
+  padding-bottom: var(--stack-step);
+}
+
+.latest > li[data-stack='2'] {
+  padding-bottom: calc(var(--stack-step) * 2);
+}
+
+.latest > li[data-stack]:has(> .newest) {
+  --stack-radius: var(--radius-card);
+}
+
+.latest > li[data-stack]::before,
+.latest > li[data-stack='2']::after {
+  content: '';
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 0;
+  height: calc(var(--stack-radius) * 2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--stack-radius);
+  background: #221e1c;
+  clip-path: inset(calc(100% - var(--stack-step)) 0 0 0);
+  pointer-events: none;
+}
+
+.latest > li[data-stack='2']::before {
+  bottom: var(--stack-step);
+}
+
+.latest > li[data-stack='2']::after {
+  left: 24px;
+  right: 24px;
+  opacity: 0.55;
 }
 
 /* No notifications: the empty state takes the room. */
@@ -917,6 +961,7 @@ body[data-link='live'] .link-screen {
 
 /* Sized from the dial, so "100" and the caption fit the inner well at every dial size. */
 .dial-value {
+  color: var(--accent-2);
   font-size: calc(var(--size) * 0.115);
   font-weight: 300;
   font-variant-numeric: tabular-nums;
@@ -926,8 +971,8 @@ body[data-link='live'] .link-screen {
 
 
 .dial-caption {
-  color: var(--muted);
-  font-size: clamp(6px, calc(var(--size) * 0.034), 0.625rem);
+  color: rgba(242, 176, 70, 0.78);
+  font-size: clamp(7px, calc(var(--size) * 0.042), 0.75rem);
   letter-spacing: 0.1em;
   /* The tracking after the last letter would push the word off centre. */
   margin-inline-end: -0.1em;

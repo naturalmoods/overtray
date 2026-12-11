@@ -256,6 +256,8 @@ function renderLatest(animate) {
     const entry = document.createElement('li');
     const group = { count: items.length, dismissed: items.every((item) => item.dismissed) };
     const element = index === 0 ? buildCard(items[0], 'card feed-card newest', group) : buildRow(items[0], group);
+    // More than one notification: one or two sheets peek out below, like a little pile.
+    if (items.length > 1) entry.dataset.stack = items.length > 2 ? '2' : '1';
     // A tap opens the full text of every notification of this app.
     element.dataset.app = items[0].app ?? '';
     element.tabIndex = 0;
@@ -282,9 +284,11 @@ function fitLatest() {
   const rows = [...latest.children];
   for (const row of rows) row.hidden = false;
   if (latest.hidden) return;
-  const limit = latest.getBoundingClientRect().bottom + 0.5;
+  // Layout offsets, not getBoundingClientRect: the rows' slide-in transform would push them
+  // 22px down during the reveal and hide rows that do fit.
+  const limit = latest.clientHeight + 0.5;
   for (const row of rows.slice(1)) {
-    if (row.getBoundingClientRect().bottom > limit) row.hidden = true;
+    if (row.offsetTop + row.offsetHeight > limit) row.hidden = true;
   }
 }
 
