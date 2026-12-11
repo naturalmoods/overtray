@@ -196,6 +196,14 @@ body[data-link='live'] .link-screen {
   text-transform: uppercase;
 }
 
+/* Notification labels read as text: "12 min ago", "cleared". */
+.card-count,
+.card-cleared,
+.card-time {
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+
 /* ---------- Top bar ---------- */
 
 .topbar {
@@ -480,7 +488,7 @@ body[data-link='live'] .link-screen {
 .card-head {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2);
   min-width: 0;
 }
 
@@ -545,7 +553,6 @@ body[data-link='live'] .link-screen {
   margin-inline-start: auto;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
-  letter-spacing: 0.02em;
 }
 
 .card-lines {

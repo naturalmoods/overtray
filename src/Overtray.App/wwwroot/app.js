@@ -24,7 +24,7 @@ const STRINGS = {
     muted: 'Muted',
     reconnect: 'Tap to reconnect',
     count: '{n} notifications',
-    cleared: 'Cleared',
+    cleared: 'cleared',
   },
 };
 
