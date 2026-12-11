@@ -73,6 +73,7 @@ internal static class Program
             if (started)
             {
                 using var tray = new TrayController(codes, sessions, watcher, connections);
+                using var display = new DisplayPower();
                 Application.Run(tray);
             }
         }

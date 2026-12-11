@@ -30,7 +30,10 @@ internal static class Endpoints
         app.MapPost("/api/audio/volume", SetVolumeAsync);
         app.MapGet("/api/icons/{id}", GetIcon);
         app.MapGet("/api/meter", MeterAsync);
-        app.MapPost("/api/pc/desktop", ToggleDesktop);
+        app.MapPost("/api/pc/{action}", PcAction);
+        app.MapGet("/api/pc/state", async (ILogger<WebHost> log) => Results.Json(
+            new { playing = await DesktopActions.IsPlayingAsync(log), desktopShown = DesktopActions.IsDesktopShown(), screenOn = DisplayPower.IsOn },
+            OvertrayJson.Options));
         app.MapGet("/api/system", (SystemStats stats) => Results.Json(stats.Read(), OvertrayJson.Options));
         app.MapGet("/healthz", () => Results.Ok());
     }
@@ -178,13 +181,24 @@ internal static class Endpoints
         }
     }
 
-    private static IResult ToggleDesktop(HttpContext context, ILogger<WebHost> log)
+    // A fixed list of desktop actions; any other name is a 404.
+    private static IResult PcAction(string action, HttpContext context, ILogger<WebHost> log)
     {
+        Func<ILogger, bool>? run = action switch
+        {
+            "desktop" => DesktopActions.ToggleDesktop,
+            "screen-off" => DesktopActions.ScreenOff,
+            "play-pause" => DesktopActions.PlayPause,
+            _ => null,
+        };
+        if (run is null)
+            return Results.NotFound();
+
         // Same CSRF guard as the audio endpoints: JSON only, which a cross-site form cannot send.
         if (!context.Request.HasJsonContentType())
             return Results.StatusCode(StatusCodes.Status415UnsupportedMediaType);
 
-        return DesktopActions.ToggleDesktop(log) ? Results.NoContent() : Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+        return run(log) ? Results.NoContent() : Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
     }
 
     // The output's peak level as 0..100, about 20 times a second while it changes. A stream of its

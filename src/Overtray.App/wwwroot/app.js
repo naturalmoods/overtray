@@ -27,14 +27,16 @@ const STRINGS = {
     cleared: 'cleared',
     pcActions: 'PC',
     showDesktop: 'Show desktop',
+    showWindows: 'Show the windows again',
     desktopError: 'Could not reach the desktop.',
-    lock: 'Lock',
-    sleep: 'Sleep',
-    demo: 'Demo only, not wired up yet',
+    playPause: 'Play or pause',
+    play: 'Play',
+    pause: 'Pause',
+    screenOff: 'Turn the screen off',
+    screenIsOff: 'The screen is off',
   },
 };
 
-const VISIBLE = 3;
 const t = (key) => STRINGS.en[key] ?? key;
 
 const app = document.getElementById('app');
@@ -55,7 +57,6 @@ const historyList = document.getElementById('history-list');
 const audioControls = document.getElementById('audio-controls');
 const muteButton = document.getElementById('audio-mute');
 const muteLabel = muteButton.querySelector('.sr-only');
-const muteState = muteButton.querySelector('.mute-label');
 const dial = document.getElementById('dial');
 const dialTicks = document.getElementById('dial-ticks');
 const dialPointer = document.getElementById('dial-pointer');
@@ -258,7 +259,7 @@ function renderLatest(animate) {
   const notification = notifications[0];
   const groups = groupByApp(notifications);
   latest.hidden = !notification;
-  latest.replaceChildren(...groups.slice(0, VISIBLE).map((items, index) => {
+  latest.replaceChildren(...groups.map((items, index) => {
     const entry = document.createElement('li');
     const group = { count: items.length, dismissed: items.every((item) => item.dismissed) };
     const element = index === 0 ? buildCard(items[0], 'card feed-card newest', group) : buildRow(items[0], group);
@@ -273,6 +274,7 @@ function renderLatest(animate) {
     return entry;
   }));
   if (notification && animate) {
+    latest.scrollTop = 0;
     latest.querySelector('.newest').classList.add('flash');
     vibrate();
     announce(notification);
@@ -281,21 +283,15 @@ function renderLatest(animate) {
   fitLatest();
   revealParts([...latest.children]);
   // History only adds something when a notification does not have a card of its own on the stage.
-  historyOpen.hidden = notifications.length <= Math.min(groups.length, VISIBLE);
+  historyOpen.hidden = notifications.length <= groups.length;
   if (detailSheet.classList.contains('open')) renderDetail();
 }
 
-// Older rows that do not fit completely are hidden rather than cut in half.
+// A list longer than its space scrolls inside it, with a fade at the bottom while more is below.
 function fitLatest() {
-  const rows = [...latest.children];
-  for (const row of rows) row.hidden = false;
-  if (latest.hidden) return;
-  // Layout offsets, not getBoundingClientRect: the rows' slide-in transform would push them
-  // 22px down during the reveal and hide rows that do fit.
-  const limit = latest.clientHeight + 0.5;
-  for (const row of rows.slice(1)) {
-    if (row.offsetTop + row.offsetHeight > limit) row.hidden = true;
-  }
+  const scrolls = latest.scrollHeight > latest.clientHeight + 1;
+  latest.classList.toggle('scrolls', scrolls);
+  latest.classList.toggle('more', scrolls && latest.scrollTop + latest.clientHeight < latest.scrollHeight - 1);
 }
 
 let detailApp = '';
@@ -646,7 +642,6 @@ function renderAudio() {
   muteLabel.textContent = t(audio.muted ? 'unmute' : 'mute');
   muteButton.setAttribute('aria-pressed', String(audio.muted));
   muteButton.title = muteLabel.textContent;
-  muteState.textContent = t(audio.muted ? 'muted' : 'mute');
   muteButton.classList.toggle('muted', audio.muted);
   dial.classList.toggle('muted', audio.muted);
   if (audio.muted) setBeatTarget(0);
@@ -832,13 +827,47 @@ function showAudioError(key = 'audioError') {
 // ---------- PC menu: gooey morph from a small circle in the top bar ----------
 const pcMenu = document.getElementById('pc-menu');
 const pcToggle = document.getElementById('pc-toggle');
-const pcDesktop = document.getElementById('pc-desktop');
 const pcSatellites = [...pcMenu.querySelectorAll('.pc-sat')];
+const pcDesktop = pcMenu.querySelector('[data-action="desktop"]');
+const pcPlayPause = pcMenu.querySelector('[data-action="play-pause"]');
+const pcScreenOff = pcMenu.querySelector('[data-action="screen-off"]');
+
+// While the displays are off the circle is faded and cannot be pressed: a mouse move or a key
+// brings them back, not the phone.
+function showScreenOn(on) {
+  pcScreenOff.disabled = !on;
+  pcScreenOff.querySelector('.sr-only').textContent = t(on ? 'screenOff' : 'screenIsOff');
+}
+
+// A two-state circle shows what a press will do; its label follows.
+function showOn(button, on, animate = false) {
+  if (button.hasAttribute('data-on') === on) return;
+  button.toggleAttribute('data-on', on);
+  button.querySelector('.sr-only').textContent = t(on ? button.dataset.labelOn : button.dataset.labelOff);
+  if (!animate) return;
+  button.classList.remove('swapped');
+  requestAnimationFrame(() => button.classList.add('swapped'));
+}
+
+// Asked each time the menu opens: the PC may have changed meanwhile.
+async function readPcState() {
+  try {
+    const response = await fetch('/api/pc/state', { credentials: 'same-origin', cache: 'no-store' });
+    if (!response.ok) return;
+    const state = await response.json();
+    showOn(pcPlayPause, Boolean(state.playing));
+    showOn(pcDesktop, Boolean(state.desktopShown));
+    showScreenOn(state.screenOn !== false);
+  } catch {
+    // Offline: the circles keep the last known state.
+  }
+}
 
 function setPcMenu(open) {
   pcMenu.classList.toggle('open', open);
   pcToggle.setAttribute('aria-expanded', String(open));
   for (const button of pcSatellites) button.inert = !open;
+  if (open) readPcState();
 }
 
 function closePcMenu(refocus = true) {
@@ -860,27 +889,23 @@ function setupPcMenu() {
     }, { capture: true, once: true });
   });
 
-  pcDesktop.addEventListener('click', () => {
-    postJson('/api/pc/desktop', {}).then(() => {
-      vibrate();
-      setTimeout(() => closePcMenu(), 250);
-    }, () => {
-      pcDesktop.classList.remove('nudge');
-      requestAnimationFrame(() => pcDesktop.classList.add('nudge'));
-      announcer.textContent = t('desktopError');
-    });
-  });
-
-  for (const button of pcSatellites.filter((item) => item.hasAttribute('data-demo'))) {
-    button.title = t('demo');
+  for (const button of pcSatellites) {
     button.addEventListener('click', () => {
-      button.classList.remove('nudge');
-      requestAnimationFrame(() => button.classList.add('nudge'));
-      announcer.textContent = t('demo');
+      postJson(`/api/pc/${button.dataset.action}`, {}).then(() => {
+        vibrate();
+        // A two-state circle flips its icon first and stays a moment, so the press shows what it did.
+        const flips = button.hasAttribute('data-label-on');
+        if (flips) showOn(button, !button.hasAttribute('data-on'), true);
+        if (button === pcScreenOff) showScreenOn(false);
+        setTimeout(() => closePcMenu(), flips || button === pcScreenOff ? 650 : 250);
+      }, () => {
+        button.classList.remove('nudge');
+        requestAnimationFrame(() => button.classList.add('nudge'));
+        announcer.textContent = t('desktopError');
+      });
     });
-    button.addEventListener('animationend', () => button.classList.remove('nudge'));
+    button.addEventListener('animationend', () => button.classList.remove('nudge', 'swapped'));
   }
-  pcDesktop.addEventListener('animationend', () => pcDesktop.classList.remove('nudge'));
 }
 
 function postJson(url, body) {
@@ -1124,6 +1149,7 @@ function init() {
   applyI18n();
 
   new ResizeObserver(() => fitLatest()).observe(document.getElementById('stage'));
+  latest.addEventListener('scroll', fitLatest, { passive: true });
   buildDialTicks();
   renderDial();
   muteButton.addEventListener('click', toggleMute);
@@ -1201,8 +1227,9 @@ function init() {
     if (delta > 60 && detailList.scrollTop <= 0) closeDetail();
   });
 
+  // A scrolling list takes the swipe for itself; the history button still opens the history.
   trackSwipe(document.getElementById('stage'), (delta) => {
-    if (delta < -60) openHistory();
+    if (delta < -60 && !latest.classList.contains('scrolls')) openHistory();
   });
   trackSwipe(historyBar, (delta) => {
     if (delta > 60) closeHistory();

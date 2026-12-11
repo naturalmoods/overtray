@@ -49,6 +49,9 @@ const devices = [
 let defaultId = devices[0].id;
 let volume = 0.64;
 let muted = false;
+let fakePlaying = true;
+let fakeDesktop = false;
+let fakeScreenOffUntil = 0;
 let buffer = [];
 const clients = new Set();
 let sessionToken = randomBytes(16).toString('hex');
@@ -242,8 +245,13 @@ async function route(req, res) {
   }
 
   // Show desktop on the PC: nothing to do here, the page only needs the answer.
-  if (req.method === 'POST' && path === '/api/pc/desktop') {
-    console.log('show desktop');
+  if (req.method === 'GET' && path === '/api/pc/state') return sendJson(res, 200, { playing: fakePlaying, desktopShown: fakeDesktop, screenOn: Date.now() > fakeScreenOffUntil });
+  if (req.method === 'POST' && ['/api/pc/desktop', '/api/pc/screen-off', '/api/pc/play-pause'].includes(path)) {
+    console.log('pc action', path.slice('/api/pc/'.length));
+    if (path === '/api/pc/play-pause') fakePlaying = !fakePlaying;
+    if (path === '/api/pc/desktop') fakeDesktop = !fakeDesktop;
+    // The fake screen comes back on by itself after 15 s, like a nudged mouse.
+    if (path === '/api/pc/screen-off') fakeScreenOffUntil = Date.now() + 15000;
     return send(res, 204);
   }
 

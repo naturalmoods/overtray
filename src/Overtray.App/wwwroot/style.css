@@ -187,11 +187,9 @@ body[data-link='live'] .link-screen {
 .card-cleared,
 .card-time,
 .system-load,
-.output-label,
 .dial-caption,
 .sheet-title,
 .eyebrow,
-.mute-label,
 .connection {
   font-family: var(--font-mono);
   font-size: var(--fs-label);
@@ -481,7 +479,6 @@ body[data-link='live'] .link-screen {
 }
 
 .latest {
-  /* The rows' offsetParent, so fitLatest can measure them against the list. */
   position: relative;
   container: feed / inline-size;
   flex: 0 1 auto;
@@ -493,6 +490,19 @@ body[data-link='live'] .link-screen {
   padding: 0;
   overflow: hidden;
   list-style: none;
+}
+
+/* A list longer than its space scrolls in place; the fade at the bottom says there is more. */
+.latest.scrolls {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-width: none;
+}
+
+.latest.more {
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 32px), transparent);
+  mask-image: linear-gradient(#000 calc(100% - 32px), transparent);
 }
 
 .latest > li {
@@ -721,10 +731,6 @@ body[data-link='live'] .link-screen {
 
   .newest .card-lines p:first-child {
     -webkit-line-clamp: 1;
-  }
-  /* Only two cards fit: drop the third instead of cutting it in half. */
-  .latest > li:nth-child(n + 3) {
-    display: none;
   }
 }
 
@@ -1066,18 +1072,10 @@ body[data-link='live'] .link-screen {
   flex-direction: column;
 }
 
-.output-label {
-  overflow: hidden;
-  color: var(--muted);
-  font-size: 0.5625rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .output-name {
   overflow: hidden;
-  font-size: var(--fs-control);
-  font-weight: 600;
+  font-size: 0.8125rem;
+  font-weight: 400;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -1096,13 +1094,9 @@ body[data-link='live'] .link-screen {
 .mute {
   flex: none;
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  /* Fixed width that fits the longer label (MUTED), so muting never shifts the
-     output button beside it. */
-  width: 4.25rem;
+  width: var(--control-height);
   height: var(--control-height);
   padding: 0;
   border-radius: var(--radius-control);
@@ -1115,14 +1109,8 @@ body[data-link='live'] .link-screen {
   height: 20px;
 }
 
-/* Visible state under the icon: MUTE while sound is on, MUTED (red) while muted. */
-.mute-label {
-  font-size: 0.5625rem;
-  line-height: 1;
-  color: var(--muted);
-}
-
-.mute.muted .mute-label {
+/* Muted: the crossed speaker, in red. */
+.mute.muted {
   color: var(--bad);
 }
 
@@ -1324,8 +1312,13 @@ body[data-link='live'] .link-screen {
   fill: currentColor;
 }
 
-.pc-sat[data-demo] {
-  color: var(--muted);
+/* A drawn icon of our own, in the weight of the Phosphor ones beside it. */
+.pc-sat svg.pc-stroke {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .pc-toggle {
@@ -1361,7 +1354,34 @@ body[data-link='live'] .link-screen {
   outline-offset: 2px;
 }
 
-/* A demo action answers with a small shake instead of doing something. */
+/* A circle with two states (play/pause, desktop/windows) shows one icon, swapped with a small pop. */
+.pc-sat[data-on] .pc-off,
+.pc-sat:not([data-on]) .pc-on {
+  display: none;
+}
+
+.pc-sat.swapped svg {
+  animation: pc-pop 300ms var(--goo-ease);
+}
+
+@keyframes pc-pop {
+  from { transform: scale(0.4); opacity: 0; }
+}
+
+/* The screen is already off: the icon fades and the circle takes no press. */
+.pc-sat:disabled {
+  cursor: default;
+}
+
+.pc-sat svg {
+  transition: opacity 450ms ease-out;
+}
+
+.pc-sat:disabled svg {
+  opacity: 0.28;
+}
+
+/* An action the PC did not take answers with a small shake. */
 .pc-sat.nudge svg {
   animation: pc-nudge 420ms ease-in-out;
 }

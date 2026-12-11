@@ -12,7 +12,9 @@ internal sealed class TrayController : ApplicationContext
     private readonly NotificationWatcher _watcher;
     private readonly SseConnections _connections;
     private readonly NotifyIcon _tray;
-    private readonly Icon _icon;
+    // The amber link while the phone is connected, red while it is not.
+    private readonly Icon _iconOnline = LoadIcon("overtray.ico");
+    private readonly Icon _iconOffline = LoadIcon("overtray-offline.ico");
     private readonly Control _ui = new();
     private readonly ToolStripMenuItem _accessItem = new() { Enabled = false };
     private readonly ToolStripMenuItem _phoneItem = new() { Enabled = false };
@@ -34,8 +36,6 @@ internal sealed class TrayController : ApplicationContext
         // events can be marshalled with BeginInvoke.
         _ = _ui.Handle;
 
-        _icon = (Icon)SystemIcons.Application.Clone();
-
         var menu = new ContextMenuStrip();
         menu.Items.AddRange(
         [
@@ -54,7 +54,7 @@ internal sealed class TrayController : ApplicationContext
 
         _tray = new NotifyIcon
         {
-            Icon = _icon,
+            Icon = _iconOffline,
             Text = "Overtray",
             ContextMenuStrip = menu,
             Visible = true,
@@ -74,11 +74,20 @@ internal sealed class TrayController : ApplicationContext
             _pairingForm?.Close();
             _tray.Visible = false;
             _tray.Dispose();
-            _icon.Dispose();
+            _iconOnline.Dispose();
+            _iconOffline.Dispose();
             _ui.Dispose();
         }
 
         base.Dispose(disposing);
+    }
+
+    // The size the tray draws at (16 px at 100 %, 24 at 150 %), picked from the .ico's sizes.
+    private static Icon LoadIcon(string name)
+    {
+        using var stream = typeof(TrayController).Assembly.GetManifestResourceStream(name)
+            ?? throw new InvalidOperationException($"Missing icon resource {name}");
+        return new Icon(stream, SystemInformation.SmallIconSize);
     }
 
     private static ToolStripMenuItem Item(string text, Action onClick)
@@ -112,11 +121,14 @@ internal sealed class TrayController : ApplicationContext
         };
 
         _accessItem.Text = "Notification access: " + access;
+        bool online = _sessions.HasSession && _connections.LiveCount > 0;
         _phoneItem.Text = !_sessions.HasSession
             ? "Phone: not paired"
-            : _connections.LiveCount > 0
+            : online
                 ? "Phone: paired, online"
                 : "Phone: paired, offline";
+        _tray.Icon = online ? _iconOnline : _iconOffline;
+        _tray.Text = online ? "Overtray: phone online" : "Overtray: phone offline";
         _revokeItem.Enabled = _sessions.HasSession;
     }
 
