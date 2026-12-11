@@ -547,6 +547,7 @@ function setLive(value) {
   const joined = value && !live;
   const wasLive = live;
   live = value;
+  syncMeter();
   if (joined) {
     pollLoad();
     revealApp(playJoin());
@@ -583,6 +584,7 @@ function deviceName(id) {
 }
 
 function renderAudio() {
+  syncMeter();
   audioUnavailable.hidden = audio.available;
   audioControls.hidden = !audio.available;
   if (!audio.available) {
@@ -636,6 +638,7 @@ function renderAudio() {
   muteState.textContent = t(audio.muted ? 'muted' : 'mute');
   muteButton.classList.toggle('muted', audio.muted);
   dial.classList.toggle('muted', audio.muted);
+  if (audio.muted) setBeatTarget(0);
   dialCaption.textContent = t(audio.muted ? 'muted' : 'volume');
 }
 
@@ -656,10 +659,71 @@ function buildDialTicks() {
   dialTicks.replaceChildren(...ticks);
 }
 
-function tickColor(index) {
-  const mix = index / (DIAL_TICKS - 1);
-  const channel = (from, to) => Math.round(from + (to - from) * mix);
-  return `rgb(${channel(TICK_FROM[0], TICK_TO[0])} ${channel(TICK_FROM[1], TICK_TO[1])} ${channel(TICK_FROM[2], TICK_TO[2])})`;
+const mixRgb = (from, to, amount) => from.map((value, channel) => Math.round(value + (to[channel] - value) * amount));
+const rgbText = ([r, g, b]) => `rgb(${r} ${g} ${b})`;
+
+function tickColor(index, glint = 0) {
+  const base = mixRgb(TICK_FROM, TICK_TO, index / (DIAL_TICKS - 1));
+  return rgbText(glint > 0 ? mixRgb(base, TICK_GLINT, glint) : base);
+}
+
+// ---------- Level meter: the dial breathes with what the PC plays ----------
+// The halo swells with the level, and a soft light runs along the lit ticks: the louder, the
+// further it reaches towards the set volume. Fast to rise, slow to fall, so it flows instead of
+// flickering, even though the readings arrive only ~20 times a second over the network.
+const TICK_GLINT = [240, 253, 200];
+const BEAT_RISE_MS = 70;
+const BEAT_FALL_MS = 420;
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+let meter = null;
+let beat = 0;
+let beatTarget = 0;
+let beatFrame = 0;
+let beatAt = 0;
+
+function syncMeter() {
+  const wanted = live && !document.hidden && audio.available && !reducedMotion.matches;
+  if (wanted && !meter) {
+    meter = new EventSource('/api/meter');
+    meter.addEventListener('message', (event) => {
+      const level = Number(event.data) / 100;
+      setBeatTarget(Number.isFinite(level) ? Math.min(1, Math.max(0, level)) : 0);
+    });
+  } else if (!wanted && meter) {
+    meter.close();
+    meter = null;
+    setBeatTarget(0);
+  }
+}
+
+function setBeatTarget(level) {
+  beatTarget = audio.muted ? 0 : level;
+  if (beatFrame || beatTarget === beat) return;
+  beatAt = performance.now();
+  beatFrame = requestAnimationFrame(stepBeat);
+}
+
+function stepBeat(now) {
+  const elapsed = Math.min(100, now - beatAt);
+  beatAt = now;
+  const tau = beatTarget > beat ? BEAT_RISE_MS : BEAT_FALL_MS;
+  beat += (beatTarget - beat) * (1 - Math.exp(-elapsed / tau));
+  const settled = Math.abs(beatTarget - beat) < 0.002;
+  if (settled) beat = beatTarget;
+  paintBeat();
+  beatFrame = settled ? 0 : requestAnimationFrame(stepBeat);
+}
+
+function paintBeat() {
+  dial.style.setProperty('--beat', beat.toFixed(3));
+  const lit = Math.round((volumeLevel / 100) * (DIAL_TICKS - 1));
+  [...dialTicks.children].forEach((tick, index) => {
+    if (!tick.classList.contains('on')) return;
+    // 0 at the start of the scale, 1 at the set volume; a soft edge of about a third of the arc.
+    const along = lit ? index / lit : 0;
+    const glint = Math.min(1, Math.max(0, (beat * 1.2 - along) * 3)) * 0.7;
+    tick.style.stroke = tickColor(index, glint);
+  });
 }
 
 function renderDial() {
@@ -669,6 +733,7 @@ function renderDial() {
     tick.classList.toggle('on', on);
     tick.style.stroke = on ? tickColor(index) : '';
   });
+  if (beat > 0) paintBeat();
   dialPointer.style.transform = `rotate(${(-DIAL_SWEEP / 2 + (DIAL_SWEEP * volumeLevel) / 100).toFixed(1)}deg)`;
   dial.style.setProperty('--level', String(volumeLevel / 100));
   volumeValue.textContent = String(volumeLevel);
@@ -1072,6 +1137,7 @@ function init() {
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') keepAwake();
     pollLoad();
+    syncMeter();
   });
   keepAwake();
 

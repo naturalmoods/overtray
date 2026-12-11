@@ -819,8 +819,11 @@ body[data-link='live'] .link-screen {
     transparent calc(var(--level) * 270deg)
   );
   filter: blur(22px);
-  opacity: 0.22;
-  transition: opacity 300ms;
+  /* --beat: the PC's output level, smoothed in app.js; 0 in silence. */
+  opacity: calc(0.22 + var(--beat, 0) * 0.3);
+  scale: calc(1 + var(--beat, 0) * 0.05);
+  /* Short: the level already arrives smoothed, a long fade would only lag behind the music. */
+  transition: opacity 120ms;
 }
 
 .dial.held::before {

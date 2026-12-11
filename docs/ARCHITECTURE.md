@@ -145,6 +145,7 @@ Every endpoint requires the session cookie, except `/pair`, `POST /api/pair` and
 | `POST /api/audio/default` | `{"deviceId":"..."}` → `202`, the result arrives as an `audio` event |
 | `POST /api/audio/volume` | `{"volume":0.5}` and/or `{"muted":true}` (default device, volume 0..1) → `202`, the result arrives as an `audio` event |
 | `GET /api/icons/{iconId}` | App icon (PNG) for a notification's `iconId`, `404` when unknown; cached for a day |
+| `GET /api/meter` | SSE of the default output's peak level as `data: 0..100`, sampled every 50 ms and sent only when it changes (`IAudioMeterInformation`, no audio capture). Open only while the page is live and visible, closed on revoke like `/api/events`; drives the dial's halo and tick glint |
 | `GET /api/system` | PC load `{ cpu, memory }`, both 0..1 (`GetSystemTimes` between polls at least 1 s apart, `GlobalMemoryStatusEx`). The page polls it every 2 s while live and visible; not an event, so it never crowds notifications out of the replay buffer |
 | `GET /healthz` | `200`, no body (tray and Tailscale checks) |
 

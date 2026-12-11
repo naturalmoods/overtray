@@ -241,6 +241,21 @@ async function route(req, res) {
     return send(res, 200, await readFile(join(ROOT, 'icons/icon-192.png')), 'image/png');
   }
 
+  // A made-up output level, 20 readings a second: a beat on top of a slow swell, like music.
+  if (req.method === 'GET' && path === '/api/meter') {
+    res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' });
+    res.write(': open\n\n');
+    const started = Date.now();
+    const timer = setInterval(() => {
+      const t = (Date.now() - started) / 1000;
+      const kick = Math.exp(-((t * 2) % 1) * 6);
+      const level = 0.25 + 0.25 * Math.sin(t / 3) + 0.4 * kick + Math.random() * 0.08;
+      res.write(`data: ${Math.round(Math.min(1, Math.max(0, level)) * 100)}\n\n`);
+    }, 50);
+    req.on('close', () => clearInterval(timer));
+    return;
+  }
+
   // A made-up PC load that drifts a little between polls.
   if (req.method === 'GET' && path === '/api/system') {
     const drift = (base, spread) => Math.round((base + (Math.random() - 0.5) * spread) * 1000) / 1000;

@@ -13,6 +13,7 @@ namespace Overtray.App.Web;
 internal static class Endpoints
 {
     private static readonly TimeSpan KeepAlive = TimeSpan.FromSeconds(20);
+    private static readonly TimeSpan MeterInterval = TimeSpan.FromMilliseconds(50);
 
     public static void Map(WebApplication app)
     {
@@ -28,6 +29,7 @@ internal static class Endpoints
         app.MapPost("/api/audio/default", SetDefaultAsync);
         app.MapPost("/api/audio/volume", SetVolumeAsync);
         app.MapGet("/api/icons/{id}", GetIcon);
+        app.MapGet("/api/meter", MeterAsync);
         app.MapGet("/api/system", (SystemStats stats) => Results.Json(stats.Read(), OvertrayJson.Options));
         app.MapGet("/healthz", () => Results.Ok());
     }
@@ -172,6 +174,49 @@ internal static class Endpoints
 
             while (subscription.Events.TryRead(out var evt))
                 await WriteAsync(response, EventText(evt), stop);
+        }
+    }
+
+    // The output's peak level as 0..100, about 20 times a second while it changes. A stream of its
+    // own, not events: it would push every notification out of the replay buffer in seconds.
+    private static async Task MeterAsync(HttpContext context, AudioOutputService audio, SseConnections connections)
+    {
+        HttpResponse response = context.Response;
+        response.ContentType = "text/event-stream";
+        response.Headers["Cache-Control"] = "no-cache";
+        response.Headers["X-Accel-Buffering"] = "no";
+
+        using SseConnections.Registration stream = connections.Register(context.RequestAborted);
+        CancellationToken stop = stream.Token;
+
+        try
+        {
+            await response.StartAsync(stop);
+            await response.Body.FlushAsync(stop);
+
+            using var timer = new PeriodicTimer(MeterInterval);
+            int last = -1;
+            long sentAt = Environment.TickCount64;
+            while (await timer.WaitForNextTickAsync(stop))
+            {
+                int level = (int)MathF.Round(Math.Clamp(audio.Peak(), 0, 1) * 100);
+                long now = Environment.TickCount64;
+
+                // Only changes go out, so silence costs one message and then a keepalive now and then.
+                if (level != last)
+                    await WriteAsync(response, string.Create(CultureInfo.InvariantCulture, $"data: {level}\n\n"), stop);
+                else if (now - sentAt >= KeepAlive.TotalMilliseconds)
+                    await WriteAsync(response, ": keepalive\n\n", stop);
+                else
+                    continue;
+
+                last = level;
+                sentAt = now;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Page hidden or closed, pairing revoked or the app is shutting down.
         }
     }
 
