@@ -2,29 +2,22 @@
 
 [Magyarul: README.hu.md](README.hu.md)
 
-Your Windows tray, extended to an old Android phone: notifications and an audio-output
-switcher, in the phone's browser.
+Your Windows tray, extended to an old Android phone: notifications, volume, audio output
+and a few PC controls, in the phone's browser.
 
 Overtray runs in the Windows tray. Every notification that reaches the Windows
 notification center appears as a large card in the browser of an Android phone you keep
-on a charger, and the same page switches the PC's audio output between speakers,
-headphones and HDMI. No Android app, no account, no cloud: the phone talks to the PC over
-your own Tailscale network.
-
-## Screenshots
+on a charger. The same page sets the PC's volume and switches its audio output between
+speakers, headphones and HDMI, and a menu in the top bar shows the desktop, plays or
+pauses the media and turns the screens off. No Android app, no account, no cloud: the
+phone talks to the PC over your own Tailscale network.
 
 <p>
-  <img src="docs/screenshots/1-portrait.png" width="220" alt="Main screen">
-  <img src="docs/screenshots/3-output-menu.png" width="220" alt="Audio output list">
-  <img src="docs/screenshots/4-muted.png" width="220" alt="Muted">
-  <img src="docs/screenshots/16-notification-detail.png" width="220" alt="All notifications of one app">
-</p>
-<p>
-  <img src="docs/screenshots/2-landscape.png" width="450" alt="Landscape">
-  <img src="docs/screenshots/3-output-menu-landscape.png" width="450" alt="Audio output list, landscape">
+  <img src="docs/videos/connect-animation.gif" width="260" alt="The phone page loses the PC, connects again and opens onto the notifications and the volume dial">
+  <img src="docs/screenshots/2-landscape.png" width="540" alt="The phone page in landscape">
 </p>
 
-All states: [docs/screenshots](docs/screenshots).
+The connection animation in full quality: [connect-animation.webm](docs/videos/connect-animation.webm).
 
 ## How it works
 

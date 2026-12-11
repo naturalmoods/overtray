@@ -2,31 +2,24 @@
 
 [English: README.md](README.md)
 
-A Windows tálca kiterjesztése egy régi Android telefonra: értesítések és hangkimenet-váltó
-a telefon böngészőjében.
+A Windows tálca kiterjesztése egy régi Android telefonra: értesítések, hangerő,
+hangkimenet és néhány PC-vezérlő a telefon böngészőjében.
 
 Az Overtray a Windows tálcán fut. Minden értesítés, ami megjelenik a Windows értesítési
-központjában, nagy kártyaként jelenik meg egy töltőn tartott Android telefon böngészőjében,
-és ugyanezen az oldalon lehet a PC hangkimenetét váltani hangszóró, fejhallgató és HDMI
-között. Nincs Android-alkalmazás, nincs fiók, nincs felhő: a telefon a saját
-Tailscale-hálózatodon keresztül beszél a PC-vel.
+központjában, nagy kártyaként jelenik meg egy töltőn tartott Android telefon böngészőjében.
+Ugyanezen az oldalon állítható a PC hangereje, és váltható a hangkimenet hangszóró,
+fejhallgató és HDMI között. A felső sáv menüjéből megjeleníthető az asztal, elindítható
+vagy megállítható a lejátszás, és kikapcsolható a képernyő. Nincs Android-alkalmazás,
+nincs fiók, nincs felhő: a telefon a saját Tailscale-hálózatodon keresztül beszél a PC-vel.
 
 A program felülete (a telefonos oldal és a tálcamenü) angol nyelvű.
 
-## Képernyőképek
-
 <p>
-  <img src="docs/screenshots/1-portrait.png" width="220" alt="Főképernyő">
-  <img src="docs/screenshots/3-output-menu.png" width="220" alt="Hangkimenetek listája">
-  <img src="docs/screenshots/4-muted.png" width="220" alt="Némítva">
-  <img src="docs/screenshots/16-notification-detail.png" width="220" alt="Egy alkalmazás összes értesítése">
-</p>
-<p>
-  <img src="docs/screenshots/2-landscape.png" width="450" alt="Fekvő nézet">
-  <img src="docs/screenshots/3-output-menu-landscape.png" width="450" alt="Hangkimenetek listája, fekvő nézet">
+  <img src="docs/videos/connect-animation.gif" width="260" alt="A telefonos oldal elveszíti a PC-t, újra csatlakozik, és megnyílik az értesítésekre és a hangerőtárcsára">
+  <img src="docs/screenshots/2-landscape.png" width="540" alt="A telefonos oldal fekvő nézetben">
 </p>
 
-Az összes állapot: [docs/screenshots](docs/screenshots).
+A csatlakozási animáció teljes minőségben: [connect-animation.webm](docs/videos/connect-animation.webm).
 
 ## Hogyan működik
 
