@@ -19,7 +19,7 @@ adds a component, a dependency or a configuration knob, say why in the pull requ
 | `tests/Overtray.Core.Tests` | xUnit tests for Core. |
 | `packaging` | MSIX manifest template, assets, `build-msix.ps1`. |
 | `scripts` | Developer and setup helpers (Windows PowerShell). |
-| `docs` | Architecture, Core API contract, setup, probe results. |
+| `docs` | Architecture, design, Core API contract, setup, screenshots. |
 
 ## Development
 

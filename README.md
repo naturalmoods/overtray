@@ -92,8 +92,8 @@ The notification listener requires package identity, so `dotnet run` is not enou
 app: build the dev MSIX, then `Add-AppxPackage` it. The dev certificate and the Tailscale
 steps are in [docs/SETUP.md#developers](docs/SETUP.md#developers).
 
-The design is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), the measurements behind it
-in [docs/PROBES.md](docs/PROBES.md), the public Core API in
+The design is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), the look in
+[docs/DESIGN.md](docs/DESIGN.md), the public Core API in
 [docs/CORE-API.md](docs/CORE-API.md).
 
 ## Project

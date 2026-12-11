@@ -122,10 +122,10 @@
 - `index.html`, `app.js`, `style.css`, no framework, dark theme.
 - On load `GET /api/state`, then `EventSource('/api/events')`. On reconnect the browser sends `Last-Event-ID` automatically.
 - Notifications: grouped by app, a group in the order of its newest notification, with a count when it holds more than one. The newest group as a large card (app icon, app, time, text), the next two as rows with the icon, app name and time above one line of text. A tap (or Enter) opens a bottom sheet with the full text of every notification of that app. A notification closed, cleared or expired on the PC stays, dimmed and marked "Cleared"; the newest flashes on arrival, optional vibration (`navigator.vibrate`). Fonts: Geist for text, Geist Mono for uppercase labels and times (both self-hosted, OFL).
-- Short screens: the dial and the newest card's line count shrink with the screen height, and older rows that do not fit completely are hidden rather than cut.
-- Swipe up: history list, last 5, newest first.
-- Connection screen: while not live the page is hidden and a big link icon sits alone in the middle of the dark-blue screen: red broken link when lost; while connecting, yellow with the halves pulled apart, drifting slightly back and forth with a soft colour pulse so they never stand still. Tapping it reconnects at once instead of waiting for the backoff. Connecting is the only slow part. On connect everything is quick and overlapping, with no pause: `playJoin` slides the halves fast into each other (from red they first snap back and turn yellow, flowing straight into the slide); the turn onto the diagonal, going green as the bar fills in, starts while they are still sliding; `revealApp` starts shrinking the link (slow start, fast end) while it turns and opens the page through a growing circular mask with a feathered edge (the `--reveal-r` custom property on `#app`), with a faint green glow on that soft edge; the circle grows to just past the corners, then the mask is dropped. Each part of the page fades in and slides up when the circle reaches it, staggered in that order and never two at once (cards drawn during the reveal wait for it too). Skipped with reduced motion. `docs/videos/connect-animation.webm` shows it.
-- Top bar: the brand, a small green link while connected, and the history button at the right edge.
+- Short screens: the dial and the newest card's line count shrink with the screen height; a list longer than its space scrolls in place, with a fade at the bottom while more is below.
+- Swipe up: history list, last 5, newest first; only while the notification list does not scroll (the history button always opens it).
+- Connection screen: while not live the page is hidden and a big link icon sits alone in the middle of the dark screen: red broken link when lost; while connecting, yellow with the halves pulled apart, drifting slightly back and forth with a soft colour pulse so they never stand still. Tapping it reconnects at once instead of waiting for the backoff. Connecting is the only slow part. On connect everything is quick and overlapping, with no pause: `playJoin` slides the halves fast into each other (from red they first snap back and turn yellow, flowing straight into the slide); the turn onto the diagonal, going green as the bar fills in, starts while they are still sliding; `revealApp` starts shrinking the link (slow start, fast end) while it turns and opens the page through a growing circular mask with a feathered edge (the `--reveal-r` custom property on `#app`), with a faint amber glow on that soft edge; the circle grows to just past the corners, then the mask is dropped. Each part of the page fades in and slides up when the circle reaches it, staggered in that order and never two at once (cards drawn during the reveal wait for it too). Skipped with reduced motion. `docs/videos/connect-animation.webm` shows it.
+- Top bar: the brand with a small green link while connected, the PC menu circle in the middle, and the PC load and the history button at the right edge.
 - Audio output: a rotary volume dial (drag around the ring, or arrow keys; ARIA slider) and a round mute button for the default device (`POST /api/audio/volume`), and an output button that opens a bottom sheet listing the devices (`POST /api/audio/default`). The displayed state follows the confirming `audio` event; the controls stay hidden until the first state arrives.
 - Installable as a web app (`manifest.json`, `display: fullscreen`): "Add to Home screen" / "Install app" from the browser menu.
 - Keep awake: `navigator.wakeLock.request('screen')`, re-requested on `visibilitychange`. Fallback: Android developer option "Stay awake while charging".
@@ -215,8 +215,7 @@ overtray/
 ├─ docs/
 │  ├─ ARCHITECTURE.md            # this file
 │  ├─ SETUP.md                   # Tailscale, certificate trust, phone settings
-│  ├─ PROBES.md                  # results of the feasibility probes (steps 1–2)
-│  └─ images/                    # screenshots for the READMEs
+│  └─ screenshots/               # screenshots for the READMEs
 ├─ src/
 │  ├─ Overtray.Core/            # platform-independent, builds and tests on Linux
 │  │  ├─ Events/
@@ -528,9 +527,9 @@ A self-signed certificate is fine for the maintainer, but every user would have 
 
 ## 12. Implementation order
 
-1. **Notification-source probe:** minimal MSIX app that lists notifications in a window, compared against the Win+N panel. Results go to `docs/PROBES.md`.
+1. **Notification-source probe:** minimal MSIX app that lists notifications in a window, compared against the Win+N panel.
 2. **Audio-output probe:** the adapted code in a console app, switching while audio plays.
 3. **Core:** `EventQueue`, `NotificationDedup`, `BurstLimiter`, `PairingCodes`, `SessionStore` with tests.
 4. **App:** WebHost, SSE, phone page, tray menu, pairing.
 5. **CI/CD:** `ci.yml` from step 1, `release.yml` with the first installable build.
-6. **Acceptance tests** as listed on the Notion page, then `README.md` and `README.hu.md` with screenshots.
+6. **Acceptance tests** on a Windows 11 PC and an Android phone, then `README.md` and `README.hu.md` with screenshots.
