@@ -211,7 +211,8 @@ async function route(req, res) {
     const notification = {
       id: nextNotificationId++,
       app: typeof body.app === 'string' && body.app ? body.app : SAMPLES[sample % SAMPLES.length].app,
-      time: new Date().toISOString(),
+      // minutesAgo backdates the notification, for screenshots with realistic times.
+      time: new Date(Date.now() - (Number(body.minutesAgo) || 0) * 60_000).toISOString(),
       lines: Array.isArray(body.lines) ? body.lines.map(String) : SAMPLES[sample % SAMPLES.length].lines,
     };
     sample += 1;
