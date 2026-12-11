@@ -666,10 +666,11 @@ function tickColor(index) {
 }
 
 // ---------- Level meter: the dial breathes with what the PC plays ----------
-// The lit ticks reach outwards with the level, each swaying at its own pace, and the halo
-// swells a little. Fast to rise, slower to fall, so it flows instead of flickering, even though
-// the readings arrive only ~20 times a second over the network.
-const TICK_JUMP = 4; // viewBox units (the ring is 200 wide, a tick 10–13 long)
+// The lit ticks reach outwards with the level, up to twice their length, each swaying at its own
+// pace and fading as it stretches; the halo swells a little. Fast to rise, slower to fall, so it
+// flows instead of flickering, even though the readings arrive only ~20 times a second.
+const TICK_INNER = 17; // viewBox y of a tick's inner end (the ring is 200 wide)
+const TICK_STRETCH_FADE = 0.55; // opacity lost at full stretch
 const BEAT_RISE_MS = 50;
 const BEAT_FALL_MS = 180;
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -725,13 +726,14 @@ function paintBeat(now = performance.now()) {
   const time = now / 1000;
   [...dialTicks.children].forEach((tick, index) => {
     const outer = tick.classList.contains('major') ? 4 : 7;
-    let jump = 0;
+    let stretch = 0; // 0 = own length, 1 = twice as long
     if (beat > 0 && tick.classList.contains('on')) {
       // Own pace and phase per tick, so the ring ripples instead of moving as one block.
       const sway = 0.5 + 0.5 * Math.sin(time * (2.3 + (index % 7) * 0.45) + index * 1.7);
-      jump = beat * (0.35 + 0.65 * sway) * TICK_JUMP;
+      stretch = beat * (0.35 + 0.65 * sway);
     }
-    tick.setAttribute('y1', (outer - jump).toFixed(2));
+    tick.setAttribute('y1', (outer - stretch * (TICK_INNER - outer)).toFixed(2));
+    tick.style.strokeOpacity = stretch > 0 ? (1 - stretch * TICK_STRETCH_FADE).toFixed(3) : '';
   });
 }
 
