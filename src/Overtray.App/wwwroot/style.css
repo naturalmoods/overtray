@@ -16,22 +16,22 @@
 
 :root {
   color-scheme: dark;
-  --bg: #0a0b0a;
-  --bg-deep: #121411;
-  --surface: rgba(23, 26, 22, 0.66);
-  --surface-solid: #171a16;
-  --surface-raised: rgba(38, 43, 36, 0.6);
-  --border: rgba(210, 255, 140, 0.14);
-  --border-strong: rgba(210, 255, 140, 0.28);
-  --text: #f1f5ea;
-  --muted: #9aa391;
-  --faint: #5c6356;
-  --accent: #c6f432;
-  --accent-2: #dcfa8a;
-  --accent-solid: #84cc16;
-  --good: #c6f432;
+  --bg: #0b0a0a;
+  --bg-deep: #141211;
+  --surface: rgba(26, 23, 22, 0.66);
+  --surface-solid: #1a1716;
+  --surface-raised: rgba(43, 38, 36, 0.6);
+  --border: rgba(255, 214, 150, 0.14);
+  --border-strong: rgba(255, 214, 150, 0.28);
+  --text: #f5f1ea;
+  --muted: #a39b91;
+  --faint: #635c56;
+  --accent: #f2b046;
+  --accent-2: #f8d18e;
+  --accent-solid: #d9861a;
+  --good: #f2b046;
   --bad: #f2634f;
-  --warn: #f5a524;
+  --warn: #bdb5aa;
 
   --font-sans: Geist, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-mono: 'Geist Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
@@ -84,7 +84,7 @@ body {
     calc(var(--page) + env(safe-area-inset-left, 0px));
   overflow: hidden;
   background:
-    radial-gradient(100% 50% at 50% 100%, rgba(132, 204, 22, 0.06), transparent 70%),
+    radial-gradient(100% 50% at 50% 100%, rgba(217, 134, 26, 0.06), transparent 70%),
     linear-gradient(0deg, var(--bg-deep), var(--bg) 60%);
   color: var(--text);
   font-family: var(--font-sans);
@@ -447,12 +447,12 @@ body[data-link='live'] .link-screen {
   transform: scale(0);
   background: radial-gradient(
     closest-side,
-    rgba(198, 244, 50, 0) 0%,
-    rgba(198, 244, 50, 0) 35%,
-    rgba(198, 244, 50, 0.05) 62%,
-    rgba(198, 244, 50, 0.13) 84%,
-    rgba(198, 244, 50, 0.18) 93%,
-    rgba(198, 244, 50, 0) 100%
+    rgba(242, 176, 70, 0) 0%,
+    rgba(242, 176, 70, 0) 35%,
+    rgba(242, 176, 70, 0.05) 62%,
+    rgba(242, 176, 70, 0.13) 84%,
+    rgba(242, 176, 70, 0.18) 93%,
+    rgba(242, 176, 70, 0) 100%
   );
 }
 
@@ -535,7 +535,7 @@ body[data-link='live'] .link-screen {
   min-width: 1.75em;
   padding: 1px 6px;
   border-radius: 999px;
-  background: rgba(198, 244, 50, 0.12);
+  background: rgba(242, 176, 70, 0.12);
   color: var(--accent);
   text-align: center;
 }
@@ -593,8 +593,8 @@ body[data-link='live'] .link-screen {
   gap: var(--space-4);
   border-color: var(--border-strong);
   background:
-    radial-gradient(120% 80% at 0% 0%, rgba(163, 230, 53, 0.098), transparent 60%),
-    linear-gradient(160deg, rgba(30, 34, 29, 0.92), rgba(18, 20, 17, 0.92));
+    radial-gradient(120% 80% at 0% 0%, rgba(230, 155, 45, 0.098), transparent 60%),
+    linear-gradient(160deg, rgba(34, 30, 29, 0.92), rgba(20, 18, 17, 0.92));
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.08),
     0 24px 50px -24px rgba(0, 0, 0, 0.8),
@@ -677,7 +677,7 @@ body[data-link='live'] .link-screen {
   inset: 0;
   pointer-events: none;
   opacity: 0;
-  background: radial-gradient(130% 90% at 30% 0%, rgba(198, 244, 50, 0.21), rgba(198, 244, 50, 0) 70%);
+  background: radial-gradient(130% 90% at 30% 0%, rgba(242, 176, 70, 0.21), rgba(242, 176, 70, 0) 70%);
 }
 
 .card.flash::after {
@@ -727,7 +727,7 @@ body[data-link='live'] .link-screen {
   width: 72px;
   height: 72px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(198, 244, 50, 0.245), rgba(198, 244, 50, 0.035) 60%, transparent 70%);
+  background: radial-gradient(circle, rgba(242, 176, 70, 0.245), rgba(242, 176, 70, 0.035) 60%, transparent 70%);
 }
 
 .empty-mark::before,
@@ -736,7 +736,7 @@ body[data-link='live'] .link-screen {
   content: '';
   position: absolute;
   inset: 0;
-  border: 1px solid rgba(198, 244, 50, 0.245);
+  border: 1px solid rgba(242, 176, 70, 0.245);
   border-radius: 50%;
   animation: ripple 3.2s var(--ease-out) infinite;
 }
@@ -749,7 +749,7 @@ body[data-link='live'] .link-screen {
   inset: 24px;
   border: 0;
   background: linear-gradient(135deg, var(--accent), var(--accent-2));
-  box-shadow: 0 0 24px rgba(198, 244, 50, 0.63);
+  box-shadow: 0 0 24px rgba(242, 176, 70, 0.63);
   animation: none;
 }
 
@@ -814,8 +814,8 @@ body[data-link='live'] .link-screen {
   border-radius: 50%;
   background: conic-gradient(
     from 225deg,
-    rgba(163, 230, 53, 0.63) 0deg,
-    rgba(198, 244, 50, 0.63) calc(var(--level) * 270deg),
+    rgba(230, 155, 45, 0.63) 0deg,
+    rgba(242, 176, 70, 0.63) calc(var(--level) * 270deg),
     transparent calc(var(--level) * 270deg)
   );
   filter: blur(22px);
@@ -839,7 +839,7 @@ body[data-link='live'] .link-screen {
 }
 
 .tick {
-  stroke: rgba(160, 170, 150, 0.2);
+  stroke: rgba(170, 160, 150, 0.2);
   stroke-width: 2.2;
   transition: stroke 150ms;
 }
@@ -853,11 +853,11 @@ body[data-link='live'] .link-screen {
   inset: 13%;
   border-radius: 50%;
   background:
-    radial-gradient(circle at 50% 18%, rgba(210, 255, 140, 0.22), transparent 55%),
-    radial-gradient(circle at 50% 50%, #232720, #141613 72%);
+    radial-gradient(circle at 50% 18%, rgba(255, 214, 150, 0.22), transparent 55%),
+    radial-gradient(circle at 50% 50%, #272320, #161413 72%);
   box-shadow:
     0 28px 50px -10px rgba(0, 0, 0, 0.75),
-    0 0 0 1px rgba(210, 255, 140, 0.18),
+    0 0 0 1px rgba(255, 214, 150, 0.18),
     inset 0 1px 0 rgba(255, 255, 255, 0.12),
     inset 0 -10px 24px rgba(0, 0, 0, 0.45);
   transition: transform 200ms var(--ease-out);
@@ -873,7 +873,7 @@ body[data-link='live'] .link-screen {
   position: absolute;
   inset: 24%;
   border-radius: 50%;
-  background: radial-gradient(circle at 50% 35%, #1b1e19, #0d0f0c);
+  background: radial-gradient(circle at 50% 35%, #1e1b19, #0f0d0c);
   box-shadow:
     inset 0 6px 14px rgba(0, 0, 0, 0.6),
     0 1px 0 rgba(255, 255, 255, 0.06);
@@ -899,7 +899,7 @@ body[data-link='live'] .link-screen {
   margin-left: -5.5px;
   border-radius: 50%;
   background: var(--accent-2);
-  box-shadow: 0 0 0 3px rgba(220, 250, 138, 0.105), 0 0 8px rgba(220, 250, 138, 0.42);
+  box-shadow: 0 0 0 3px rgba(248, 209, 142, 0.105), 0 0 8px rgba(248, 209, 142, 0.42);
 }
 
 .dial-readout {
@@ -944,7 +944,7 @@ body[data-link='live'] .link-screen {
 }
 
 .dial.muted .tick.on {
-  stroke: rgba(160, 170, 150, 0.38) !important;
+  stroke: rgba(170, 160, 150, 0.38) !important;
 }
 
 .dial.muted .dial-pointer::before {
@@ -1141,7 +1141,7 @@ body[data-link='live'] .link-screen {
 .sheet-scrim {
   position: absolute;
   inset: 0;
-  background: rgba(4, 5, 4, 0.6);
+  background: rgba(5, 4, 4, 0.6);
   backdrop-filter: blur(4px);
   opacity: 0;
   transition: opacity 280ms;
@@ -1168,7 +1168,7 @@ body[data-link='live'] .link-screen {
   border-bottom: 0;
   border-radius: 28px 28px 0 0;
   background:
-    radial-gradient(100% 60% at 50% 0%, rgba(132, 204, 22, 0.154), transparent 70%),
+    radial-gradient(100% 60% at 50% 0%, rgba(217, 134, 26, 0.154), transparent 70%),
     var(--surface-solid);
   box-shadow: 0 -20px 60px rgba(0, 0, 0, 0.5);
   transform: translateY(100%);
@@ -1230,8 +1230,8 @@ body[data-link='live'] .link-screen {
 }
 
 .output-option.current {
-  border-color: rgba(198, 244, 50, 0.42);
-  background: rgba(132, 204, 22, 0.126);
+  border-color: rgba(242, 176, 70, 0.42);
+  background: rgba(217, 134, 26, 0.126);
 }
 
 .output-option.current .output-mark {
@@ -1279,7 +1279,7 @@ body[data-link='live'] .link-screen {
     calc(var(--page) + env(safe-area-inset-bottom, 0px))
     calc(var(--page) + env(safe-area-inset-left, 0px));
   background:
-    radial-gradient(100% 50% at 50% 100%, rgba(132, 204, 22, 0.06), transparent 70%),
+    radial-gradient(100% 50% at 50% 100%, rgba(217, 134, 26, 0.06), transparent 70%),
     linear-gradient(0deg, var(--bg-deep), var(--bg) 60%);
   visibility: hidden;
   transform: translateY(100%);
