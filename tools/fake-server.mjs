@@ -241,6 +241,12 @@ async function route(req, res) {
     return send(res, 200, await readFile(join(ROOT, 'icons/icon-192.png')), 'image/png');
   }
 
+  // A made-up PC load that drifts a little between polls.
+  if (req.method === 'GET' && path === '/api/system') {
+    const drift = (base, spread) => Math.round((base + (Math.random() - 0.5) * spread) * 1000) / 1000;
+    return sendJson(res, 200, { cpu: drift(0.18, 0.2), memory: drift(0.47, 0.04) });
+  }
+
   if (req.method === 'POST' && path === '/dev/reset') {
     instanceId = randomBytes(16).toString('hex');
     seq = 0;

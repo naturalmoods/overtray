@@ -41,6 +41,7 @@ const connectionText = connection.lastElementChild;
 const empty = document.getElementById('empty');
 const latest = document.getElementById('latest');
 const historyOpen = document.getElementById('history-open');
+const systemLoad = document.getElementById('system-load');
 const historyPanel = document.getElementById('history');
 const historyBar = document.getElementById('history-bar');
 const historyClose = document.getElementById('history-close');
@@ -514,11 +515,40 @@ function setLinkState(state) {
   document.body.dataset.link = state;
 }
 
+// PC load in the top bar, asked for only while the page is live and on screen.
+const LOAD_POLL_MS = 2000;
+let loadTimer = 0;
+let loadBusy = false;
+
+async function pollLoad() {
+  clearTimeout(loadTimer);
+  if (loadBusy || !live || document.hidden) return;
+  loadBusy = true;
+  try {
+    const response = await fetch('/api/system', { credentials: 'same-origin', cache: 'no-store' });
+    const load = response.ok ? await response.json() : null;
+    const percent = (value) => (Number.isFinite(value) ? String(Math.round(value * 100)) : null);
+    const cpu = percent(load?.cpu);
+    const memory = percent(load?.memory);
+    if (cpu !== null && memory !== null) {
+      document.getElementById('cpu-load').textContent = cpu;
+      document.getElementById('memory-load').textContent = memory;
+      systemLoad.hidden = false;
+    }
+  } catch {
+    // Offline for a moment: keep the last values, the event stream reports the link itself.
+  } finally {
+    loadBusy = false;
+  }
+  if (live && !document.hidden) loadTimer = setTimeout(pollLoad, LOAD_POLL_MS);
+}
+
 function setLive(value) {
   const joined = value && !live;
   const wasLive = live;
   live = value;
   if (joined) {
+    pollLoad();
     revealApp(playJoin());
   } else if (!value && wasLive) {
     closeOutputSheet(false);
@@ -1041,6 +1071,7 @@ function init() {
 
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') keepAwake();
+    pollLoad();
   });
   keepAwake();
 

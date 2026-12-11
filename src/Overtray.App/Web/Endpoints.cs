@@ -28,6 +28,7 @@ internal static class Endpoints
         app.MapPost("/api/audio/default", SetDefaultAsync);
         app.MapPost("/api/audio/volume", SetVolumeAsync);
         app.MapGet("/api/icons/{id}", GetIcon);
+        app.MapGet("/api/system", (SystemStats stats) => Results.Json(stats.Read(), OvertrayJson.Options));
         app.MapGet("/healthz", () => Results.Ok());
     }
 

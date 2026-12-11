@@ -72,8 +72,10 @@ html {
 body {
   /* Size container: the layout below follows the orientation of the space the app really has. */
   container: page / size;
-  height: 100vh;
-  height: 100dvh;
+  /* Fixed to the visible area: Android Chrome can leave 100dvh at a stale height after a
+     landscape first load, which pushed the bottom row off screen. */
+  position: fixed;
+  inset: 0;
   margin: 0;
   padding:
     calc(var(--page) + env(safe-area-inset-top, 0px))
@@ -183,6 +185,7 @@ body[data-link='live'] .link-screen {
 .card-count,
 .card-cleared,
 .card-time,
+.system-load,
 .output-label,
 .dial-caption,
 .sheet-title,
@@ -236,6 +239,21 @@ body[data-link='live'] .link-screen {
   display: flex;
   align-items: center;
   gap: var(--space-2);
+}
+
+/* Load of the PC, quietly beside the history button. */
+.system-load {
+  display: flex;
+  gap: var(--space-3);
+  margin: 0 var(--space-2) 0 0;
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.system-load b {
+  color: var(--muted);
+  font-weight: 600;
 }
 
 .icon-button {

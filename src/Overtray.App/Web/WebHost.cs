@@ -43,6 +43,7 @@ internal sealed class WebHost : IAsyncDisposable
         builder.Services.AddSingleton(audio);
         builder.Services.AddSingleton(connections);
         builder.Services.AddSingleton(icons);
+        builder.Services.AddSingleton<SystemStats>();
 
         // Loopback only: tailscale serve terminates TLS and is the only way in.
         builder.WebHost.ConfigureKestrel(options =>
