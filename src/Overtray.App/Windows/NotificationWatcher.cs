@@ -15,6 +15,7 @@ internal sealed class NotificationWatcher : IDisposable
     private static readonly TimeSpan FailureInterval = TimeSpan.FromSeconds(5);
 
     private readonly EventQueue _queue;
+    private readonly AppIcons _icons;
     private readonly ILogger<NotificationWatcher> _log;
     private readonly TimeProvider _time;
     private readonly NotificationDedup _dedup;
@@ -32,9 +33,10 @@ internal sealed class NotificationWatcher : IDisposable
     private bool _started;
     private bool _disposed;
 
-    public NotificationWatcher(EventQueue queue, ILogger<NotificationWatcher> log, TimeProvider? time = null)
+    public NotificationWatcher(EventQueue queue, AppIcons icons, ILogger<NotificationWatcher> log, TimeProvider? time = null)
     {
         _queue = queue;
+        _icons = icons;
         _log = log;
         _time = time ?? TimeProvider.System;
         _dedup = new NotificationDedup(_time);
@@ -155,7 +157,7 @@ internal sealed class NotificationWatcher : IDisposable
             .AsTask()
             .ConfigureAwait(false);
 
-        var items = new List<NotificationItem>(notifications.Count);
+        var items = new List<(NotificationItem Item, string? AppUserModelId)>(notifications.Count);
         foreach (var notification in notifications)
         {
             try
@@ -176,7 +178,7 @@ internal sealed class NotificationWatcher : IDisposable
         if (!_baselineTaken)
         {
             // Notifications already in the notification center are never forwarded.
-            foreach (var item in items)
+            foreach (var (item, _) in items)
                 _dedup.AddBaseline(item);
 
             _baselineTaken = true;
@@ -184,22 +186,24 @@ internal sealed class NotificationWatcher : IDisposable
         }
 
         var present = new List<long>(items.Count);
-        foreach (var item in items)
+        foreach (var (item, appUserModelId) in items)
         {
             present.Add(item.Id);
             switch (_dedup.Observe(item))
             {
                 case DedupResult.New:
                     if (_limiter.TryAcquire(item.App))
-                        _queue.PublishNotification(item);
+                        _queue.PublishNotification(item with { IconId = await _icons.LoadAsync(item.App, appUserModelId).ConfigureAwait(false) });
                     break;
                 case DedupResult.Updated:
-                    _queue.PublishNotificationUpdate(item);
+                    _queue.PublishNotificationUpdate(item with { IconId = _icons.IdFor(item.App) });
                     break;
             }
         }
 
-        _dedup.RetainOnly(present);
+        // Closed or cleared on the PC: the phone dims it.
+        foreach (var id in _dedup.RetainOnly(present))
+            _queue.PublishNotificationDismissed(id);
 
         foreach (var burst in _limiter.DrainSuppressed())
         {
@@ -207,16 +211,20 @@ internal sealed class NotificationWatcher : IDisposable
                 --_syntheticId,
                 burst.App,
                 _time.GetUtcNow(),
-                [$"{burst.Count} more notifications"]));
+                [$"{burst.Count} more notifications"],
+                _icons.IdFor(burst.App)));
         }
     }
 
-    private static NotificationItem Map(UserNotification notification)
+    private static (NotificationItem Item, string? AppUserModelId) Map(UserNotification notification)
     {
         var app = "Unknown app";
+        string? appUserModelId = null;
         try
         {
-            var name = notification.AppInfo.DisplayInfo.DisplayName;
+            var info = notification.AppInfo;
+            appUserModelId = info.AppUserModelId;
+            var name = info.DisplayInfo.DisplayName;
             if (!string.IsNullOrWhiteSpace(name))
                 app = name;
         }
@@ -236,7 +244,7 @@ internal sealed class NotificationWatcher : IDisposable
             }
         }
 
-        return new NotificationItem(notification.Id, app, notification.CreationTime, lines);
+        return (new NotificationItem(notification.Id, app, notification.CreationTime, lines), appUserModelId);
     }
 
     private NotificationAccess QueryAccess()

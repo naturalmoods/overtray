@@ -19,8 +19,12 @@ A program felülete (a telefonos oldal és a tálcamenü) angol nyelvű.
   <img src="docs/screenshots/1-portrait.png" width="220" alt="Főképernyő">
   <img src="docs/screenshots/3-output-menu.png" width="220" alt="Hangkimenetek listája">
   <img src="docs/screenshots/4-muted.png" width="220" alt="Némítva">
+  <img src="docs/screenshots/16-notification-detail.png" width="220" alt="Egy alkalmazás összes értesítése">
 </p>
-<img src="docs/screenshots/2-landscape.png" width="680" alt="Fekvő nézet">
+<p>
+  <img src="docs/screenshots/2-landscape.png" width="450" alt="Fekvő nézet">
+  <img src="docs/screenshots/3-output-menu-landscape.png" width="450" alt="Hangkimenetek listája, fekvő nézet">
+</p>
 
 Az összes állapot: [docs/screenshots](docs/screenshots).
 

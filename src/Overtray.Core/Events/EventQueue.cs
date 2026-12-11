@@ -75,6 +75,23 @@ public sealed class EventQueue
         }
     }
 
+    // Marks a history item as gone from the notification center. null when it is not in the
+    // history or already marked: the phone only knows the history, so there is nothing to tell it.
+    public PanelEvent? PublishNotificationDismissed(long id)
+    {
+        var data = JsonSerializer.Serialize(new { id }, OvertrayJson.Options);
+
+        lock (_gate)
+        {
+            var index = _history.FindIndex(existing => existing.Id == id);
+            if (index < 0 || _history[index].Dismissed)
+                return null;
+
+            _history[index] = _history[index] with { Dismissed = true };
+            return AppendLocked(PanelEventTypes.NotificationDismissed, data);
+        }
+    }
+
     public PanelEvent PublishAudio(AudioState state)
     {
         var data = JsonSerializer.Serialize(state, OvertrayJson.Options);

@@ -48,6 +48,7 @@ internal sealed class AudioOutputService : IDisposable
     private string? _defaultDeviceId;
     private bool _started;
     private bool _disposed;
+    private float _lastPeak;
 
     public AudioOutputService(EventQueue queue, ILogger<AudioOutputService> log)
     {
@@ -82,6 +83,30 @@ internal sealed class AudioOutputService : IDisposable
     // Sets the default device's volume (0..1) and/or mute. The confirmed state arrives later as an audio event.
     public bool SetVolume(float? volume, bool? muted) =>
         Task.Run(() => SetVolumeCore(volume, muted)).GetAwaiter().GetResult();
+
+    // Peak level (0..1) of what the default device plays right now; 0 when there is none. Never
+    // waits: while a refresh holds the state it returns the previous reading.
+    public float Peak()
+    {
+        if (!Monitor.TryEnter(_gate))
+            return Volatile.Read(ref _lastPeak);
+
+        try
+        {
+            var peak = _disposed || _defaultDevice is null ? 0 : _defaultDevice.AudioMeterInformation.MasterPeakValue;
+            Volatile.Write(ref _lastPeak, peak);
+            return peak;
+        }
+        catch (Exception)
+        {
+            // The device went away mid-read; the device notification refreshes the state.
+            return 0;
+        }
+        finally
+        {
+            Monitor.Exit(_gate);
+        }
+    }
 
     public void Dispose()
     {

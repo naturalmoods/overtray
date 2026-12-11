@@ -23,10 +23,20 @@ const STRINGS = {
     announce: 'New notification:',
     muted: 'Muted',
     reconnect: 'Tap to reconnect',
+    count: '{n} notifications',
+    cleared: 'cleared',
+    pcActions: 'PC',
+    showDesktop: 'Show desktop',
+    showWindows: 'Show the windows again',
+    desktopError: 'Could not reach the desktop.',
+    playPause: 'Play or pause',
+    play: 'Play',
+    pause: 'Pause',
+    screenOff: 'Turn the screen off',
+    screenIsOff: 'The screen is off',
   },
 };
 
-const VISIBLE = 3;
 const t = (key) => STRINGS.en[key] ?? key;
 
 const app = document.getElementById('app');
@@ -39,6 +49,7 @@ const connectionText = connection.lastElementChild;
 const empty = document.getElementById('empty');
 const latest = document.getElementById('latest');
 const historyOpen = document.getElementById('history-open');
+const systemLoad = document.getElementById('system-load');
 const historyPanel = document.getElementById('history');
 const historyBar = document.getElementById('history-bar');
 const historyClose = document.getElementById('history-close');
@@ -46,7 +57,6 @@ const historyList = document.getElementById('history-list');
 const audioControls = document.getElementById('audio-controls');
 const muteButton = document.getElementById('audio-mute');
 const muteLabel = muteButton.querySelector('.sr-only');
-const muteState = muteButton.querySelector('.mute-label');
 const dial = document.getElementById('dial');
 const dialTicks = document.getElementById('dial-ticks');
 const dialPointer = document.getElementById('dial-pointer');
@@ -56,6 +66,10 @@ const outputOpen = document.getElementById('output-open');
 const outputName = document.getElementById('output-name');
 const outputSheet = document.getElementById('output-sheet');
 const outputList = document.getElementById('output-list');
+const detailSheet = document.getElementById('detail-sheet');
+const detailPanel = detailSheet.querySelector('.sheet-panel');
+const detailTitle = document.getElementById('detail-title');
+const detailList = document.getElementById('detail-list');
 const audioUnavailable = document.getElementById('audio-unavailable');
 const audioError = document.getElementById('audio-error');
 const announcer = document.getElementById('announcer');
@@ -131,16 +145,49 @@ function formatTime(value) {
     : { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
 
-function buildCard(notification, className) {
-  const card = document.createElement('article');
-  card.className = className;
-
+// Icon (when the PC has the app's logo), app name, how many notifications a group holds,
+// "Cleared" once they are gone from the PC, time.
+function buildHead(notification, group) {
   const head = document.createElement('div');
   head.className = 'card-head';
+  if (/^[0-9a-f]{16}$/.test(notification.iconId ?? '')) {
+    const icon = document.createElement('img');
+    icon.className = 'card-icon';
+    icon.src = `/api/icons/${notification.iconId}`;
+    icon.alt = '';
+    icon.addEventListener('error', () => icon.remove());
+    head.append(icon);
+  }
   const appName = document.createElement('span');
   appName.className = 'card-app';
   appName.textContent = notification.app ?? '';
-  head.append(appName, buildTime(notification.time));
+  head.append(appName);
+  if (group.count > 1) {
+    const count = document.createElement('span');
+    count.className = 'card-count';
+    count.textContent = String(group.count);
+    const spoken = document.createElement('span');
+    spoken.className = 'sr-only';
+    spoken.textContent = ` (${t('count').replace('{n}', String(group.count))})`;
+    count.append(spoken);
+    head.append(count);
+  }
+  if (group.dismissed) {
+    const cleared = document.createElement('span');
+    cleared.className = 'card-cleared';
+    cleared.textContent = t('cleared');
+    head.append(cleared);
+  }
+  head.append(buildTime(notification.time));
+  return head;
+}
+
+// group: how many notifications of this app the card stands for, and whether all are cleared.
+function buildCard(notification, className, group = { count: 1, dismissed: Boolean(notification.dismissed) }) {
+  const card = document.createElement('article');
+  card.className = className;
+  card.classList.toggle('dismissed', group.dismissed);
+  const head = buildHead(notification, group);
 
   const lines = document.createElement('div');
   lines.className = 'card-lines';
@@ -163,16 +210,12 @@ function buildTime(value) {
 }
 
 // Older notifications: app name and time, then one line of text under it.
-function buildRow(notification) {
+function buildRow(notification, group) {
   const row = document.createElement('article');
   row.className = 'row-card';
+  row.classList.toggle('dismissed', group.dismissed);
   const lines = Array.isArray(notification.lines) ? notification.lines.map(String) : [];
-  const head = document.createElement('div');
-  head.className = 'card-head';
-  const app = document.createElement('span');
-  app.className = 'card-app';
-  app.textContent = notification.app ?? '';
-  head.append(app, buildTime(notification.time));
+  const head = buildHead(notification, group);
   const text = document.createElement('p');
   text.className = 'row-text';
   const title = document.createElement('span');
@@ -201,15 +244,37 @@ function vibrate() {
   }
 }
 
+// The notifications of one app together; groups in the order of their newest notification.
+function groupByApp(list) {
+  const groups = new Map();
+  for (const item of list) {
+    const app = item.app ?? '';
+    if (!groups.has(app)) groups.set(app, []);
+    groups.get(app).push(item);
+  }
+  return [...groups.values()];
+}
+
 function renderLatest(animate) {
   const notification = notifications[0];
+  const groups = groupByApp(notifications);
   latest.hidden = !notification;
-  latest.replaceChildren(...notifications.slice(0, VISIBLE).map((item, index) => {
+  latest.replaceChildren(...groups.map((items, index) => {
     const entry = document.createElement('li');
-    entry.append(index === 0 ? buildCard(item, 'card feed-card newest') : buildRow(item));
+    const group = { count: items.length, dismissed: items.every((item) => item.dismissed) };
+    const element = index === 0 ? buildCard(items[0], 'card feed-card newest', group) : buildRow(items[0], group);
+    // More than one notification: one or two sheets peek out below, like a little pile.
+    if (items.length > 1) entry.dataset.stack = items.length > 2 ? '2' : '1';
+    // A tap opens the full text of every notification of this app.
+    element.dataset.app = items[0].app ?? '';
+    element.tabIndex = 0;
+    element.setAttribute('role', 'button');
+    element.setAttribute('aria-haspopup', 'dialog');
+    entry.append(element);
     return entry;
   }));
   if (notification && animate) {
+    latest.scrollTop = 0;
     latest.querySelector('.newest').classList.add('flash');
     vibrate();
     announce(notification);
@@ -217,19 +282,46 @@ function renderLatest(animate) {
   empty.hidden = Boolean(notification);
   fitLatest();
   revealParts([...latest.children]);
-  // History only adds something once there are more notifications than the stage shows.
-  historyOpen.hidden = notifications.length <= VISIBLE;
+  // History only adds something when a notification does not have a card of its own on the stage.
+  historyOpen.hidden = notifications.length <= groups.length;
+  if (detailSheet.classList.contains('open')) renderDetail();
 }
 
-// Older rows that do not fit completely are hidden rather than cut in half.
+// A list longer than its space scrolls inside it, with a fade at the bottom while more is below.
 function fitLatest() {
-  const rows = [...latest.children];
-  for (const row of rows) row.hidden = false;
-  if (latest.hidden) return;
-  const limit = latest.getBoundingClientRect().bottom + 0.5;
-  for (const row of rows.slice(1)) {
-    if (row.getBoundingClientRect().bottom > limit) row.hidden = true;
+  const scrolls = latest.scrollHeight > latest.clientHeight + 1;
+  latest.classList.toggle('scrolls', scrolls);
+  latest.classList.toggle('more', scrolls && latest.scrollTop + latest.clientHeight < latest.scrollHeight - 1);
+}
+
+let detailApp = '';
+let detailOpener = null;
+
+function renderDetail() {
+  const items = notifications.filter((item) => (item.app ?? '') === detailApp);
+  if (!items.length) {
+    closeDetail(false);
+    return;
   }
+  detailTitle.textContent = detailApp;
+  detailList.replaceChildren(...items.map((item) => {
+    const entry = document.createElement('li');
+    entry.append(buildCard(item, 'card history-card'));
+    return entry;
+  }));
+}
+
+function openDetail(card) {
+  detailApp = card.dataset.app;
+  detailOpener = card;
+  renderDetail();
+  detailList.scrollTop = 0;
+  openSheet(detailSheet, detailPanel);
+}
+
+function closeDetail(refocus = true) {
+  // The card that opened the sheet is gone when the feed was redrawn meanwhile.
+  return closeSheet(detailSheet, refocus && detailOpener?.isConnected ? detailOpener : null);
 }
 
 function renderHistory() {
@@ -429,14 +521,46 @@ function setLinkState(state) {
   document.body.dataset.link = state;
 }
 
+// PC load in the top bar, asked for only while the page is live and on screen.
+const LOAD_POLL_MS = 2000;
+let loadTimer = 0;
+let loadBusy = false;
+
+async function pollLoad() {
+  clearTimeout(loadTimer);
+  if (loadBusy || !live || document.hidden) return;
+  loadBusy = true;
+  try {
+    const response = await fetch('/api/system', { credentials: 'same-origin', cache: 'no-store' });
+    const load = response.ok ? await response.json() : null;
+    const percent = (value) => (Number.isFinite(value) ? String(Math.round(value * 100)) : null);
+    const cpu = percent(load?.cpu);
+    const memory = percent(load?.memory);
+    if (cpu !== null && memory !== null) {
+      document.getElementById('cpu-load').textContent = cpu;
+      document.getElementById('memory-load').textContent = memory;
+      systemLoad.hidden = false;
+    }
+  } catch {
+    // Offline for a moment: keep the last values, the event stream reports the link itself.
+  } finally {
+    loadBusy = false;
+  }
+  if (live && !document.hidden) loadTimer = setTimeout(pollLoad, LOAD_POLL_MS);
+}
+
 function setLive(value) {
   const joined = value && !live;
   const wasLive = live;
   live = value;
+  syncMeter();
   if (joined) {
+    pollLoad();
     revealApp(playJoin());
   } else if (!value && wasLive) {
+    closePcMenu(false);
     closeOutputSheet(false);
+    closeDetail(false);
     closeHistory(false);
     linkScreen.getAnimations().forEach((animation) => animation.cancel());
     linkScreen.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, easing: 'ease-out' });
@@ -467,6 +591,7 @@ function deviceName(id) {
 }
 
 function renderAudio() {
+  syncMeter();
   audioUnavailable.hidden = audio.available;
   audioControls.hidden = !audio.available;
   if (!audio.available) {
@@ -517,9 +642,9 @@ function renderAudio() {
   muteLabel.textContent = t(audio.muted ? 'unmute' : 'mute');
   muteButton.setAttribute('aria-pressed', String(audio.muted));
   muteButton.title = muteLabel.textContent;
-  muteState.textContent = t(audio.muted ? 'muted' : 'mute');
   muteButton.classList.toggle('muted', audio.muted);
   dial.classList.toggle('muted', audio.muted);
+  if (audio.muted) setBeatTarget(0);
   dialCaption.textContent = t(audio.muted ? 'muted' : 'volume');
 }
 
@@ -546,6 +671,78 @@ function tickColor(index) {
   return `rgb(${channel(TICK_FROM[0], TICK_TO[0])} ${channel(TICK_FROM[1], TICK_TO[1])} ${channel(TICK_FROM[2], TICK_TO[2])})`;
 }
 
+// ---------- Level meter: the dial breathes with what the PC plays ----------
+// The lit ticks reach outwards with the level, up to twice their length, each swaying at its own
+// pace and fading as it stretches; the halo swells a little. Fast to rise, slower to fall, so it
+// flows instead of flickering, even though the readings arrive only ~20 times a second.
+const TICK_INNER = 17; // viewBox y of a tick's inner end (the ring is 200 wide)
+const TICK_STRETCH_FADE = 0.55; // opacity lost at full stretch
+const BEAT_RISE_MS = 50;
+const BEAT_FALL_MS = 180;
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+// Below this the meter counts as quiet: background hiss must not be blown up to full pulses.
+const METER_FLOOR = 0.05;
+let meter = null;
+let meterPeak = METER_FLOOR;
+let beat = 0;
+let beatTarget = 0;
+let beatFrame = 0;
+let beatAt = 0;
+
+function syncMeter() {
+  const wanted = live && !document.hidden && audio.available && !reducedMotion.matches;
+  if (wanted && !meter) {
+    meter = new EventSource('/api/meter');
+    meter.addEventListener('message', (event) => {
+      const level = Number(event.data) / 100;
+      if (!Number.isFinite(level)) return;
+      // Auto gain: each reading is measured against the recent loudest one (fading ~10% a second
+      // at 20 readings a second), so quiet and loud music both pulse over the whole range.
+      meterPeak = Math.max(level, meterPeak * 0.995, METER_FLOOR);
+      setBeatTarget(Math.min(1, Math.max(0, level / meterPeak)));
+    });
+  } else if (!wanted && meter) {
+    meter.close();
+    meter = null;
+    setBeatTarget(0);
+  }
+}
+
+function setBeatTarget(level) {
+  beatTarget = audio.muted ? 0 : level;
+  if (beatFrame || (beatTarget === 0 && beat === 0)) return;
+  beatAt = performance.now();
+  beatFrame = requestAnimationFrame(stepBeat);
+}
+
+function stepBeat(now) {
+  const elapsed = Math.min(100, now - beatAt);
+  beatAt = now;
+  const tau = beatTarget > beat ? BEAT_RISE_MS : BEAT_FALL_MS;
+  beat += (beatTarget - beat) * (1 - Math.exp(-elapsed / tau));
+  // Keeps running while there is sound: the sway moves even between two readings.
+  const silent = beatTarget === 0 && beat < 0.002;
+  if (silent) beat = 0;
+  paintBeat(now);
+  beatFrame = silent ? 0 : requestAnimationFrame(stepBeat);
+}
+
+function paintBeat(now = performance.now()) {
+  dial.style.setProperty('--beat', beat.toFixed(3));
+  const time = now / 1000;
+  [...dialTicks.children].forEach((tick, index) => {
+    const outer = tick.classList.contains('major') ? 4 : 7;
+    let stretch = 0; // 0 = own length, 1 = twice as long
+    if (beat > 0 && tick.classList.contains('on')) {
+      // Own pace and phase per tick, so the ring ripples instead of moving as one block.
+      const sway = 0.5 + 0.5 * Math.sin(time * (2.3 + (index % 7) * 0.45) + index * 1.7);
+      stretch = beat * (0.35 + 0.65 * sway);
+    }
+    tick.setAttribute('y1', (outer - stretch * (TICK_INNER - outer)).toFixed(2));
+    tick.style.strokeOpacity = stretch > 0 ? (1 - stretch * TICK_STRETCH_FADE).toFixed(3) : '';
+  });
+}
+
 function renderDial() {
   const lit = Math.round((volumeLevel / 100) * (DIAL_TICKS - 1));
   [...dialTicks.children].forEach((tick, index) => {
@@ -553,6 +750,7 @@ function renderDial() {
     tick.classList.toggle('on', on);
     tick.style.stroke = on ? tickColor(index) : '';
   });
+  if (beat > 0) paintBeat();
   dialPointer.style.transform = `rotate(${(-DIAL_SWEEP / 2 + (DIAL_SWEEP * volumeLevel) / 100).toFixed(1)}deg)`;
   dial.style.setProperty('--level', String(volumeLevel / 100));
   volumeValue.textContent = String(volumeLevel);
@@ -594,21 +792,29 @@ function dragDial(angle, distance) {
   setVolumeLevel(dragLevel);
 }
 
+function openSheet(sheet, focusTarget) {
+  app.inert = true;
+  sheet.classList.add('open');
+  sheet.setAttribute('aria-hidden', 'false');
+  focusTarget?.focus({ preventScroll: true });
+}
+
+function closeSheet(sheet, focusTarget) {
+  if (!sheet.classList.contains('open')) return false;
+  app.inert = false;
+  sheet.classList.remove('open');
+  sheet.setAttribute('aria-hidden', 'true');
+  focusTarget?.focus({ preventScroll: true });
+  return true;
+}
+
 function openOutputSheet() {
   if (!audio.available || outputOpen.disabled) return;
-  app.inert = true;
-  outputSheet.classList.add('open');
-  outputSheet.setAttribute('aria-hidden', 'false');
-  (outputList.querySelector('.output-option.current') ?? outputList.querySelector('.output-option'))?.focus({ preventScroll: true });
+  openSheet(outputSheet, outputList.querySelector('.output-option.current') ?? outputList.querySelector('.output-option'));
 }
 
 function closeOutputSheet(refocus = true) {
-  if (!outputSheet.classList.contains('open')) return false;
-  app.inert = false;
-  outputSheet.classList.remove('open');
-  outputSheet.setAttribute('aria-hidden', 'true');
-  if (refocus) outputOpen.focus({ preventScroll: true });
-  return true;
+  return closeSheet(outputSheet, refocus ? outputOpen : null);
 }
 
 function showAudioError(key = 'audioError') {
@@ -616,6 +822,90 @@ function showAudioError(key = 'audioError') {
   audioError.hidden = false;
   clearTimeout(audioErrorTimer);
   audioErrorTimer = setTimeout(() => { audioError.hidden = true; }, 4000);
+}
+
+// ---------- PC menu: gooey morph from a small circle in the top bar ----------
+const pcMenu = document.getElementById('pc-menu');
+const pcToggle = document.getElementById('pc-toggle');
+const pcSatellites = [...pcMenu.querySelectorAll('.pc-sat')];
+const pcDesktop = pcMenu.querySelector('[data-action="desktop"]');
+const pcPlayPause = pcMenu.querySelector('[data-action="play-pause"]');
+const pcScreenOff = pcMenu.querySelector('[data-action="screen-off"]');
+
+// While the displays are off the circle is faded and cannot be pressed: a mouse move or a key
+// brings them back, not the phone.
+function showScreenOn(on) {
+  pcScreenOff.disabled = !on;
+  pcScreenOff.querySelector('.sr-only').textContent = t(on ? 'screenOff' : 'screenIsOff');
+}
+
+// A two-state circle shows what a press will do; its label follows.
+function showOn(button, on, animate = false) {
+  if (button.hasAttribute('data-on') === on) return;
+  button.toggleAttribute('data-on', on);
+  button.querySelector('.sr-only').textContent = t(on ? button.dataset.labelOn : button.dataset.labelOff);
+  if (!animate) return;
+  button.classList.remove('swapped');
+  requestAnimationFrame(() => button.classList.add('swapped'));
+}
+
+// Asked each time the menu opens: the PC may have changed meanwhile.
+async function readPcState() {
+  try {
+    const response = await fetch('/api/pc/state', { credentials: 'same-origin', cache: 'no-store' });
+    if (!response.ok) return;
+    const state = await response.json();
+    showOn(pcPlayPause, Boolean(state.playing));
+    showOn(pcDesktop, Boolean(state.desktopShown));
+    showScreenOn(state.screenOn !== false);
+  } catch {
+    // Offline: the circles keep the last known state.
+  }
+}
+
+function setPcMenu(open) {
+  pcMenu.classList.toggle('open', open);
+  pcToggle.setAttribute('aria-expanded', String(open));
+  for (const button of pcSatellites) button.inert = !open;
+  if (open) readPcState();
+}
+
+function closePcMenu(refocus = true) {
+  if (!pcMenu.classList.contains('open')) return false;
+  setPcMenu(false);
+  if (refocus && pcMenu.contains(document.activeElement)) pcToggle.focus({ preventScroll: true });
+  return true;
+}
+
+function setupPcMenu() {
+  pcToggle.addEventListener('click', () => setPcMenu(!pcMenu.classList.contains('open')));
+  // A tap anywhere else folds the circles back in.
+  document.addEventListener('pointerdown', (event) => {
+    if (pcMenu.contains(event.target) || !closePcMenu(false)) return;
+    // That tap only folds the menu; it must not also open the card under the finger.
+    document.addEventListener('click', (click) => {
+      click.stopPropagation();
+      click.preventDefault();
+    }, { capture: true, once: true });
+  });
+
+  for (const button of pcSatellites) {
+    button.addEventListener('click', () => {
+      postJson(`/api/pc/${button.dataset.action}`, {}).then(() => {
+        vibrate();
+        // A two-state circle flips its icon first and stays a moment, so the press shows what it did.
+        const flips = button.hasAttribute('data-label-on');
+        if (flips) showOn(button, !button.hasAttribute('data-on'), true);
+        if (button === pcScreenOff) showScreenOn(false);
+        setTimeout(() => closePcMenu(), flips || button === pcScreenOff ? 650 : 250);
+      }, () => {
+        button.classList.remove('nudge');
+        requestAnimationFrame(() => button.classList.add('nudge'));
+        announcer.textContent = t('desktopError');
+      });
+    });
+    button.addEventListener('animationend', () => button.classList.remove('nudge', 'swapped'));
+  }
 }
 
 function postJson(url, body) {
@@ -694,6 +984,14 @@ function applyNotification(notification) {
   renderHistory();
 }
 
+function applyDismissed(id) {
+  const notification = notifications.find((item) => String(item.id) === String(id));
+  if (!notification || notification.dismissed) return;
+  notification.dismissed = true;
+  renderLatest(false);
+  renderHistory();
+}
+
 function applyUpdate(notification) {
   const index = notifications.findIndex((item) => String(item.id) === String(notification.id));
   if (index === -1) return;
@@ -710,6 +1008,8 @@ function showUnpaired() {
     source.close();
     source = null;
   }
+  closeOutputSheet(false);
+  closeDetail(false);
   closeHistory(false);
   app.hidden = true;
   linkScreen.hidden = true;
@@ -797,6 +1097,10 @@ function connectEvents() {
     const notification = parseJson(event.data);
     if (notification) applyNotification(notification);
   });
+  stream.addEventListener('notification-dismissed', (event) => {
+    const value = parseJson(event.data);
+    if (value) applyDismissed(value.id);
+  });
   stream.addEventListener('notification-update', (event) => {
     const notification = parseJson(event.data);
     if (notification) applyUpdate(notification);
@@ -845,6 +1149,7 @@ function init() {
   applyI18n();
 
   new ResizeObserver(() => fitLatest()).observe(document.getElementById('stage'));
+  latest.addEventListener('scroll', fitLatest, { passive: true });
   buildDialTicks();
   renderDial();
   muteButton.addEventListener('click', toggleMute);
@@ -900,14 +1205,31 @@ function init() {
   });
 
   linkBig.addEventListener('click', reconnectNow);
+  setupPcMenu();
   historyOpen.addEventListener('click', openHistory);
   historyClose.addEventListener('click', () => closeHistory());
   document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && !closeOutputSheet()) closeHistory();
+    if (event.key === 'Escape' && !closePcMenu() && !closeOutputSheet() && !closeDetail()) closeHistory();
   });
 
+  latest.addEventListener('click', (event) => {
+    const card = event.target.closest('[data-app]');
+    if (card) openDetail(card);
+  });
+  latest.addEventListener('keydown', (event) => {
+    const card = event.target.closest('[data-app]');
+    if (!card || (event.key !== 'Enter' && event.key !== ' ')) return;
+    event.preventDefault();
+    openDetail(card);
+  });
+  document.getElementById('detail-scrim').addEventListener('click', () => closeDetail());
+  trackSwipe(detailPanel, (delta) => {
+    if (delta > 60 && detailList.scrollTop <= 0) closeDetail();
+  });
+
+  // A scrolling list takes the swipe for itself; the history button still opens the history.
   trackSwipe(document.getElementById('stage'), (delta) => {
-    if (delta < -60) openHistory();
+    if (delta < -60 && !latest.classList.contains('scrolls')) openHistory();
   });
   trackSwipe(historyBar, (delta) => {
     if (delta > 60) closeHistory();
@@ -918,6 +1240,8 @@ function init() {
 
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') keepAwake();
+    pollLoad();
+    syncMeter();
   });
   keepAwake();
 

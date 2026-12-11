@@ -18,6 +18,10 @@ jobs:
           global-json-file: global.json
       - run: dotnet test tests/Overtray.Core.Tests -c Release
 
+      # The phone page and the fake server are plain JavaScript, with no build step to catch a typo.
+      - name: JavaScript syntax
+        run: for f in src/Overtray.App/wwwroot/*.js tools/*.mjs tools/*.js; do node --check "$f"; done
+
   app:
     runs-on: windows-latest
     steps:
@@ -31,9 +35,11 @@ jobs:
 
       - run: dotnet publish src/Overtray.App -c Release -r win-x64 --self-contained -o out/app
 
-      # The version matches Directory.Build.props; the package is unsigned on purpose.
+      # The version comes from Directory.Build.props; the package is unsigned on purpose.
       - shell: pwsh
-        run: ./packaging/build-msix.ps1 -AppDir out/app -Version 0.1.0.0 -Publisher "CN=Overtray Dev" -Unsigned
+        run: |
+          $version = ([xml](Get-Content Directory.Build.props)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+          ./packaging/build-msix.ps1 -AppDir out/app -Version "$version.0" -Publisher "CN=Overtray Dev" -Unsigned
 
       - uses: actions/upload-artifact@v7
         with:

@@ -82,7 +82,9 @@
   - source: `AppInfo.DisplayInfo.DisplayName`
   - time: `CreationTime`
   - text: `Notification.Visual.GetBinding(KnownNotificationBindings.ToastGeneric).GetTextElements()`, lines kept in their original order
+  - icon: the Start menu entry `shell:AppsFolder\<AppInfo.AppUserModelId>` through `IShellItemImageFactory` (64×64, encoded as PNG), read once per app name on an STA thread and kept in memory (`AppIcons`). Unlike `AppDisplayInfo.GetLogo`, this works for classic Win32 apps such as Thunderbird too. Windows hands a listener no images or buttons from the toast itself, so avatars and actions cannot be shown.
 - De-duplication by ID and content hash. Same ID with changed content becomes a `notification-update` event.
+- An ID that disappears from the notification center (closed, cleared or expired on the PC) becomes a `notification-dismissed` event, unless the same content is still there under a new ID (an app that removed and re-added its toast).
 - Per-app burst limit (PhoneBox pattern): at most 10 items per 10 seconds, the rest summarized.
 - Polling instead of the `NotificationChanged` event, which is unreliable in desktop apps. Probe 1 measures this.
 
@@ -119,7 +121,7 @@
 
 - `index.html`, `app.js`, `style.css`, no framework, dark theme.
 - On load `GET /api/state`, then `EventSource('/api/events')`. On reconnect the browser sends `Last-Event-ID` automatically.
-- Notifications: the newest as a large card (app, time, text), the next two as rows with the app name and time above one line of text; the newest flashes on arrival, optional vibration (`navigator.vibrate`). Fonts: Geist for text, Geist Mono for uppercase labels and times (both self-hosted, OFL).
+- Notifications: grouped by app, a group in the order of its newest notification, with a count when it holds more than one. The newest group as a large card (app icon, app, time, text), the next two as rows with the icon, app name and time above one line of text. A tap (or Enter) opens a bottom sheet with the full text of every notification of that app. A notification closed, cleared or expired on the PC stays, dimmed and marked "Cleared"; the newest flashes on arrival, optional vibration (`navigator.vibrate`). Fonts: Geist for text, Geist Mono for uppercase labels and times (both self-hosted, OFL).
 - Short screens: the dial and the newest card's line count shrink with the screen height, and older rows that do not fit completely are hidden rather than cut.
 - Swipe up: history list, last 5, newest first.
 - Connection screen: while not live the page is hidden and a big link icon sits alone in the middle of the dark-blue screen: red broken link when lost; while connecting, yellow with the halves pulled apart, drifting slightly back and forth with a soft colour pulse so they never stand still. Tapping it reconnects at once instead of waiting for the backoff. Connecting is the only slow part. On connect everything is quick and overlapping, with no pause: `playJoin` slides the halves fast into each other (from red they first snap back and turn yellow, flowing straight into the slide); the turn onto the diagonal, going green as the bar fills in, starts while they are still sliding; `revealApp` starts shrinking the link (slow start, fast end) while it turns and opens the page through a growing circular mask with a feathered edge (the `--reveal-r` custom property on `#app`), with a faint green glow on that soft edge; the circle grows to just past the corners, then the mask is dropped. Each part of the page fades in and slides up when the circle reaches it, staggered in that order and never two at once (cards drawn during the reveal wait for it too). Skipped with reduced motion. `docs/videos/connect-animation.webm` shows it.
@@ -142,6 +144,11 @@ Every endpoint requires the session cookie, except `/pair`, `POST /api/pair` and
 | `GET /api/events` | SSE stream |
 | `POST /api/audio/default` | `{"deviceId":"..."}` → `202`, the result arrives as an `audio` event |
 | `POST /api/audio/volume` | `{"volume":0.5}` and/or `{"muted":true}` (default device, volume 0..1) → `202`, the result arrives as an `audio` event |
+| `GET /api/icons/{iconId}` | App icon (PNG) for a notification's `iconId`, `404` when unknown; cached for a day |
+| `POST /api/pc/{action}` | A fixed list of desktop actions, any other name is `404`: `desktop` shows the desktop or brings the windows back (the taskbar's own Win+D command, `WM_COMMAND` 407 to `Shell_TrayWnd`; `Shell.Application.ToggleDesktop` returned success from the app and did nothing), `screen-off` turns the displays off (`SC_MONITORPOWER` posted to all windows), `play-pause` presses the play/pause media key. JSON only like the audio endpoints; `204`, or `503` when Windows did not take it. The phone never names a program or command |
+| `GET /api/pc/state` | `{ playing, desktopShown, screenOn }`, read when the PC menu opens so the circles show what a press will do: whether the media session Windows sends the media keys to is playing (`GlobalSystemMediaTransportControlsSessionManager`), whether the desktop is in front (foreground window class `WorkerW` or `Progman`, as after Win+D), and whether the displays are on (`GUID_CONSOLE_DISPLAY_STATE` power notifications; the screen-off circle is faded and disabled while they are off) |
+| `GET /api/meter` | SSE of the default output's peak level as `data: 0..100`, sampled every 50 ms and sent only when it changes (`IAudioMeterInformation`, no audio capture). Open only while the page is live and visible, closed on revoke like `/api/events`; makes the lit ticks reach out with the music and the halo swell |
+| `GET /api/system` | PC load `{ cpu, memory }`, both 0..1 (`GetSystemTimes` between polls at least 1 s apart, `GlobalMemoryStatusEx`). The page polls it every 2 s while live and visible; not an event, so it never crowds notifications out of the replay buffer |
 | `GET /healthz` | `200`, no body (tray and Tailscale checks) |
 
 `GET /api/state` response:
@@ -151,7 +158,7 @@ Every endpoint requires the session cookie, except `/pair`, `POST /api/pair` and
   "instanceId": "b1f3…",
   "seq": 1042,
   "notifications": [
-    { "id": 381, "app": "Outlook", "time": "2026-12-05T19:41:03Z", "lines": ["Anna Smith", "Tomorrow's meeting"] }
+    { "id": 381, "app": "Outlook", "time": "2026-12-05T19:41:03Z", "lines": ["Anna Smith", "Tomorrow's meeting"], "iconId": "3f2a9c0d1b7e5a46", "dismissed": false }
   ],
   "audio": {
     "defaultId": "{0.0.0.00000000}.{…}",
@@ -167,9 +174,13 @@ SSE events:
 ```
 id: 1043
 event: notification
-data: {"id":382,"app":"Teams","time":"…","lines":["…"]}
+data: {"id":382,"app":"Teams","time":"…","lines":["…"],"iconId":null,"dismissed":false}
 
 id: 1044
+event: notification-dismissed
+data: {"id":381}
+
+id: 1045
 event: audio
 data: {"defaultId":"…","devices":[…],"volume":0.42,"muted":false}
 
@@ -177,7 +188,7 @@ event: reset
 data: {"instanceId":"…"}
 ```
 
-Event types: `notification`, `notification-update`, `audio`, `reset`, plus a `: keepalive` comment line every 20 seconds.
+Event types: `notification`, `notification-update`, `notification-dismissed`, `audio`, `reset`, plus a `: keepalive` comment line every 20 seconds.
 
 ## 6. Security and data handling
 

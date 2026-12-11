@@ -17,8 +17,12 @@ your own Tailscale network.
   <img src="docs/screenshots/1-portrait.png" width="220" alt="Main screen">
   <img src="docs/screenshots/3-output-menu.png" width="220" alt="Audio output list">
   <img src="docs/screenshots/4-muted.png" width="220" alt="Muted">
+  <img src="docs/screenshots/16-notification-detail.png" width="220" alt="All notifications of one app">
 </p>
-<img src="docs/screenshots/2-landscape.png" width="680" alt="Landscape">
+<p>
+  <img src="docs/screenshots/2-landscape.png" width="450" alt="Landscape">
+  <img src="docs/screenshots/3-output-menu-landscape.png" width="450" alt="Audio output list, landscape">
+</p>
 
 All states: [docs/screenshots](docs/screenshots).
 

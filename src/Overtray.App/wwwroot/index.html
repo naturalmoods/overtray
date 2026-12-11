@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="color-scheme" content="dark">
-    <meta name="theme-color" content="#0a0b0a">
+    <meta name="theme-color" content="#0b0a0a">
     <title>Overtray</title>
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
@@ -14,7 +14,7 @@
     <link rel="apple-touch-icon" href="/icons/icon-180.png">
     <link rel="preload" href="fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="fonts/GeistMono-Variable.woff2" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="style.css?v=6">
+    <link rel="stylesheet" href="style.css?v=32">
   </head>
   <body data-link="connecting">
     <section id="unpaired" class="screen-message" hidden>
@@ -50,7 +50,56 @@
             <span class="connection-text sr-only" data-i18n="connecting">Connecting…</span>
           </span>
         </div>
+        <div id="pc-menu" class="pc-menu">
+          <!-- Circles under a goo filter (blur, then a hard alpha curve): they merge while close and
+               split apart as they fly out. The buttons above them keep the icons crisp. -->
+          <svg class="pc-goo" viewBox="-120 -60 240 180" aria-hidden="true">
+            <defs>
+              <!-- A fixed region: one fitted to the moving circles lagged behind them and cut them.
+                   The matrix paints one flat colour (#2e261e) and sharpens the blurred alpha, so
+                   the edges do not lighten where the blur is pulled back to opaque. -->
+              <filter id="pc-goo-filter" filterUnits="userSpaceOnUse" x="-120" y="-60" width="240" height="180" color-interpolation-filters="sRGB">
+                <feGaussianBlur stdDeviation="7"/>
+                <feColorMatrix values="0 0 0 0 0.18  0 0 0 0 0.149  0 0 0 0 0.118  0 0 0 20 -8"/>
+              </filter>
+            </defs>
+            <g filter="url(#pc-goo-filter)">
+              <circle class="pc-blob" data-slot="1" r="20"/>
+              <circle class="pc-blob" data-slot="2" r="20"/>
+              <circle class="pc-blob" data-slot="3" r="20"/>
+              <!-- Drops that trail each circle out and thin away, so it reads as pulled liquid. -->
+              <circle class="pc-blob pc-tail" data-slot="1" r="13"/>
+              <circle class="pc-blob pc-tail" data-slot="2" r="13"/>
+              <circle class="pc-blob pc-tail" data-slot="3" r="13"/>
+              <circle class="pc-blob pc-blob-main" r="18"/>
+            </g>
+          </svg>
+          <button class="pc-sat" data-slot="1" data-action="desktop" data-label-on="showWindows" data-label-off="showDesktop" type="button" inert>
+            <!-- What a press will do: show the desktop, or bring the windows back once it is shown. -->
+            <svg class="ph pc-off" viewBox="0 0 256 256" aria-hidden="true"><path d="M208,40H48A24,24,0,0,0,24,64V176a24,24,0,0,0,24,24h72v16H96a8,8,0,0,0,0,16h64a8,8,0,0,0,0-16H136V200h72a24,24,0,0,0,24-24V64A24,24,0,0,0,208,40Zm8,136a8,8,0,0,1-8,8H48a8,8,0,0,1-8-8V64a8,8,0,0,1,8-8H208a8,8,0,0,1,8,8Z"/></svg>
+            <svg class="pc-stroke pc-on" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="8" width="13" height="11" rx="1.5"/><path d="M8 8V6.5A1.5 1.5 0 0 1 9.5 5h10A1.5 1.5 0 0 1 21 6.5v7a1.5 1.5 0 0 1-1.5 1.5H16"/></svg>
+            <span class="sr-only" data-i18n="showDesktop">Show desktop</span>
+          </button>
+          <button class="pc-sat" data-slot="2" data-action="play-pause" data-label-on="pause" data-label-off="play" type="button" inert>
+            <!-- What a press will do: pause while something plays, play otherwise. -->
+            <svg class="pc-stroke pc-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 6v12M15.5 6v12"/></svg>
+            <svg class="pc-stroke pc-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 5.5v13l10-6.5z"/></svg>
+            <span class="sr-only" data-i18n="playPause">Play or pause</span>
+          </button>
+          <button class="pc-sat" data-slot="3" data-action="screen-off" type="button" inert>
+            <svg class="ph" viewBox="0 0 256 256" aria-hidden="true"><path d="M233.54,142.23a8,8,0,0,0-8-2,88.08,88.08,0,0,1-109.8-109.8,8,8,0,0,0-10-10,104.84,104.84,0,0,0-52.91,37A104,104,0,0,0,136,224a103.09,103.09,0,0,0,62.52-20.88,104.84,104.84,0,0,0,37-52.91A8,8,0,0,0,233.54,142.23ZM188.9,190.34A88,88,0,0,1,65.66,67.11a89,89,0,0,1,31.4-26A106,106,0,0,0,96,56,104.11,104.11,0,0,0,200,160a106,106,0,0,0,14.92-1.06A89,89,0,0,1,188.9,190.34Z"/></svg>
+            <span class="sr-only" data-i18n="screenOff">Turn the screen off</span>
+          </button>
+          <button id="pc-toggle" class="pc-toggle" type="button" aria-expanded="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg>
+            <span class="sr-only" data-i18n="pcActions">PC</span>
+          </button>
+        </div>
         <div class="topbar-actions">
+          <p id="system-load" class="system-load" title="PC load" hidden>
+            <span>CPU <b id="cpu-load"></b>%</span>
+            <span>RAM <b id="memory-load"></b>%</span>
+          </p>
           <button id="history-open" class="icon-button" type="button" aria-haspopup="dialog" hidden>
             <svg class="ph" viewBox="0 0 256 256" aria-hidden="true"><path d="M136,80v43.47l36.12,21.67a8,8,0,0,1-8.24,13.72l-40-24A8,8,0,0,1,120,128V80a8,8,0,0,1,16,0Zm-8-48A95.44,95.44,0,0,0,60.08,60.15C52.81,67.51,46.35,74.59,40,82V64a8,8,0,0,0-16,0v40a8,8,0,0,0,8,8H72a8,8,0,0,0,0-16H49c7.15-8.42,14.27-16.35,22.39-24.57a80,80,0,1,1,1.66,114.75,8,8,0,1,0-11,11.64A96,96,0,1,0,128,32Z"/></svg>
             <span class="sr-only" data-i18n="history">History</span>
@@ -87,7 +136,7 @@
             <button id="output-open" class="output-button" type="button" aria-haspopup="dialog">
               <svg class="ph" viewBox="0 0 256 256" aria-hidden="true"><path d="M155.51,24.81a8,8,0,0,0-8.42.88L77.25,80H32A16,16,0,0,0,16,96v64a16,16,0,0,0,16,16H77.25l69.84,54.31A8,8,0,0,0,160,224V32A8,8,0,0,0,155.51,24.81ZM32,96H72v64H32ZM144,207.64,88,164.09V91.91l56-43.55Zm54-106.08a40,40,0,0,1,0,52.88,8,8,0,0,1-12-10.58,24,24,0,0,0,0-31.72,8,8,0,0,1,12-10.58ZM248,128a79.9,79.9,0,0,1-20.37,53.34,8,8,0,0,1-11.92-10.67,64,64,0,0,0,0-85.33,8,8,0,1,1,11.92-10.67A79.83,79.83,0,0,1,248,128Z"/></svg>
               <span class="output-text">
-                <span class="output-label" data-i18n="audio">Audio output</span>
+                <span class="sr-only" data-i18n="audio">Audio output</span>
                 <span id="output-name" class="output-name"></span>
               </span>
               <svg class="ph output-chevron" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,165.66a8,8,0,0,1-11.32,0L128,91.31,53.66,165.66a8,8,0,0,1-11.32-11.32l80-80a8,8,0,0,1,11.32,0l80,80A8,8,0,0,1,213.66,165.66Z"/></svg>
@@ -95,7 +144,6 @@
             <button id="audio-mute" class="mute" type="button" aria-pressed="false">
               <svg class="ph icon-sound" viewBox="0 0 256 256" aria-hidden="true"><path d="M155.51,24.81a8,8,0,0,0-8.42.88L77.25,80H32A16,16,0,0,0,16,96v64a16,16,0,0,0,16,16H77.25l69.84,54.31A8,8,0,0,0,160,224V32A8,8,0,0,0,155.51,24.81ZM32,96H72v64H32ZM144,207.64,88,164.09V91.91l56-43.55ZM208,128a39.93,39.93,0,0,1-10,26.46,8,8,0,0,1-12-10.58,24,24,0,0,0,0-31.72,8,8,0,1,1,12-10.58A40,40,0,0,1,208,128Z"/></svg>
               <svg class="ph icon-muted" viewBox="0 0 256 256" aria-hidden="true"><path d="M155.51,24.81a8,8,0,0,0-8.42.88L77.25,80H32A16,16,0,0,0,16,96v64a16,16,0,0,0,16,16H77.25l69.84,54.31A8,8,0,0,0,160,224V32A8,8,0,0,0,155.51,24.81ZM32,96H72v64H32ZM144,207.64,88,164.09V91.91l56-43.55Zm101.66-61.3a8,8,0,0,1-11.32,11.32L216,139.31l-18.34,18.35a8,8,0,0,1-11.32-11.32L204.69,128l-18.35-18.34a8,8,0,0,1,11.32-11.32L216,116.69l18.34-18.35a8,8,0,0,1,11.32,11.32L227.31,128Z"/></svg>
-              <span class="mute-label" aria-hidden="true" data-i18n="mute">Mute</span>
               <span class="sr-only" data-i18n="mute">Mute</span>
             </button>
           </div>
@@ -114,6 +162,15 @@
       </section>
     </div>
 
+    <div id="detail-sheet" class="sheet" aria-hidden="true">
+      <div id="detail-scrim" class="sheet-scrim"></div>
+      <section class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="detail-title" tabindex="-1">
+        <span class="sheet-handle" aria-hidden="true"></span>
+        <h2 id="detail-title" class="sheet-title"></h2>
+        <ol id="detail-list" class="history-list"></ol>
+      </section>
+    </div>
+
     <section id="history" class="history" aria-label="History" aria-hidden="true" role="dialog" aria-modal="true">
       <div id="history-bar" class="history-bar">
         <h2 data-i18n="history">History</h2>
@@ -126,6 +183,6 @@
 
     <p id="announcer" class="sr-only" aria-live="polite" aria-atomic="true"></p>
 
-    <script src="app.js?v=5" defer></script>
+    <script src="app.js?v=23" defer></script>
   </body>
 </html>

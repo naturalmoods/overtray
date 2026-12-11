@@ -2,21 +2,22 @@
 
 The phone page's look: colours, icons and the decisions still open.
 
-## Palette: Lime on graphite
+## Palette: Amber on warm graphite
 
 All colours are CSS variables in `src/Overtray.App/wwwroot/style.css` (`:root`).
 
 | Role | Variable | Value |
 |---|---|---|
-| Background | `--bg` / `--bg-deep` | `#0a0b0a` / `#121411` |
-| Card | `--surface-solid` | `#171a16` |
-| Text | `--text` / `--muted` / `--faint` | `#f1f5ea` / `#9aa391` / `#5c6356` |
-| Accent | `--accent` / `--accent-2` / `--accent-solid` | `#c6f432` / `#dcfa8a` / `#84cc16` |
-| Connected | `--good` | `#c6f432` (same as the accent) |
-| Connecting | `--warn` | `#f5a524` |
-| Lost / error | `--bad` | `#f2634f` |
+| Background | `--bg` / `--bg-deep` | `#0b0a0a` / `#141211` |
+| Card | `--surface-solid` | `#1a1716` |
+| Text | `--text` / `--muted` / `--faint` | `#f5f1ea` / `#a39b91` / `#635c56` |
+| Accent | `--accent` / `--accent-2` / `--accent-solid` | `#f2b046` (Amber Orange) / `#f8d18e` / `#d9861a` |
+| Connected | `--good` | `#86bf69` (warm sage green, apart from the accent so the link state reads at a glance) |
+| Connecting | `--warn` | `#bdb5aa` (a warm grey: an orange would not stand apart from the amber) |
+| Lost / error | `--bad` | `#e5624e` (warm coral) |
 
-Accent glows run at about 70% of the old blue's strength, so the lime does not glare.
+Accent glows run at about 70% of the old blue's strength, so the amber does not glare. The
+greys carry a slight warm tint to sit with it.
 
 `app.js` reads its colours from these variables too: the dial tick gradient
 (`--accent-solid` to `--accent-2`) and the link icon's turn from `--warn` to `--good`. Keep

@@ -13,6 +13,7 @@ namespace Overtray.App.Web;
 internal static class Endpoints
 {
     private static readonly TimeSpan KeepAlive = TimeSpan.FromSeconds(20);
+    private static readonly TimeSpan MeterInterval = TimeSpan.FromMilliseconds(50);
 
     public static void Map(WebApplication app)
     {
@@ -27,6 +28,13 @@ internal static class Endpoints
         app.MapGet("/api/events", StreamAsync);
         app.MapPost("/api/audio/default", SetDefaultAsync);
         app.MapPost("/api/audio/volume", SetVolumeAsync);
+        app.MapGet("/api/icons/{id}", GetIcon);
+        app.MapGet("/api/meter", MeterAsync);
+        app.MapPost("/api/pc/{action}", PcAction);
+        app.MapGet("/api/pc/state", async (ILogger<WebHost> log) => Results.Json(
+            new { playing = await DesktopActions.IsPlayingAsync(log), desktopShown = DesktopActions.IsDesktopShown(), screenOn = DisplayPower.IsOn },
+            OvertrayJson.Options));
+        app.MapGet("/api/system", (SystemStats stats) => Results.Json(stats.Read(), OvertrayJson.Options));
         app.MapGet("/healthz", () => Results.Ok());
     }
 
@@ -55,6 +63,16 @@ internal static class Endpoints
 
         log.LogInformation("pairing succeeded");
         return Results.NoContent();
+    }
+
+    private static IResult GetIcon(string id, HttpContext context, AppIcons icons)
+    {
+        if (icons.Get(id) is not { } png)
+            return Results.NotFound();
+
+        // The id stands for an app name, and the icon behind it does not change while the app runs.
+        context.Response.Headers.CacheControl = "private, max-age=86400";
+        return Results.Bytes(png, "image/png");
     }
 
     private static async Task<IResult> SetDefaultAsync(HttpContext context, AudioOutputService audio)
@@ -160,6 +178,69 @@ internal static class Endpoints
 
             while (subscription.Events.TryRead(out var evt))
                 await WriteAsync(response, EventText(evt), stop);
+        }
+    }
+
+    // A fixed list of desktop actions; any other name is a 404.
+    private static IResult PcAction(string action, HttpContext context, ILogger<WebHost> log)
+    {
+        Func<ILogger, bool>? run = action switch
+        {
+            "desktop" => DesktopActions.ToggleDesktop,
+            "screen-off" => DesktopActions.ScreenOff,
+            "play-pause" => DesktopActions.PlayPause,
+            _ => null,
+        };
+        if (run is null)
+            return Results.NotFound();
+
+        // Same CSRF guard as the audio endpoints: JSON only, which a cross-site form cannot send.
+        if (!context.Request.HasJsonContentType())
+            return Results.StatusCode(StatusCodes.Status415UnsupportedMediaType);
+
+        return run(log) ? Results.NoContent() : Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+    }
+
+    // The output's peak level as 0..100, about 20 times a second while it changes. A stream of its
+    // own, not events: it would push every notification out of the replay buffer in seconds.
+    private static async Task MeterAsync(HttpContext context, AudioOutputService audio, SseConnections connections)
+    {
+        HttpResponse response = context.Response;
+        response.ContentType = "text/event-stream";
+        response.Headers["Cache-Control"] = "no-cache";
+        response.Headers["X-Accel-Buffering"] = "no";
+
+        using SseConnections.Registration stream = connections.Register(context.RequestAborted);
+        CancellationToken stop = stream.Token;
+
+        try
+        {
+            await response.StartAsync(stop);
+            await response.Body.FlushAsync(stop);
+
+            using var timer = new PeriodicTimer(MeterInterval);
+            int last = -1;
+            long sentAt = Environment.TickCount64;
+            while (await timer.WaitForNextTickAsync(stop))
+            {
+                int level = (int)MathF.Round(Math.Clamp(audio.Peak(), 0, 1) * 100);
+                long now = Environment.TickCount64;
+
+                // Only changes go out, so silence costs one message and then a keepalive now and then.
+                if (level != last)
+                    await WriteAsync(response, string.Create(CultureInfo.InvariantCulture, $"data: {level}\n\n"), stop);
+                else if (now - sentAt >= KeepAlive.TotalMilliseconds)
+                    await WriteAsync(response, ": keepalive\n\n", stop);
+                else
+                    continue;
+
+                last = level;
+                sentAt = now;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Page hidden or closed, pairing revoked or the app is shutting down.
         }
     }
 
