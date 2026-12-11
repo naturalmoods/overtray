@@ -222,8 +222,9 @@ app; you install it as an MSIX signed with a local self-signed certificate.
    .\scripts\new-dev-cert.ps1
    ```
 
-   This writes `overtray-dev.pfx` (private key, git-ignored) and `overtray-dev.cer` to the
-   repository root.
+   This creates the certificate in `Cert:\CurrentUser\My` and writes `overtray-dev.pfx`
+   (private key, git-ignored) and `overtray-dev.cer` to the repository root. Signing uses
+   the store copy; the PFX is only needed on another PC.
 
 2. Trust it once, in an **administrator** PowerShell:
 
@@ -246,15 +247,15 @@ app; you install it as an MSIX signed with a local self-signed certificate.
 
    `-Dev` publishes `src/Overtray.App` in Debug configuration, derives the version from
    the clock (`0.0.0.<build>`, where `<build>` is the number of two-second steps since
-   midnight, bumped past any newer dev package already in `out\`), signs with
-   `overtray-dev.pfx` and prints the `Add-AppxPackage` command. Each build gets a higher
-   version, so `Add-AppxPackage` upgrades in place.
+   midnight, bumped past any newer dev package already in `out\`), signs with the
+   `CN=Overtray Dev` certificate from `Cert:\CurrentUser\My` (no password) and prints the
+   `Add-AppxPackage` command. Each build gets a higher version, so `Add-AppxPackage`
+   upgrades in place.
 
-   To avoid typing the PFX password:
+   On a PC without that certificate in the store, sign with the PFX instead:
 
    ```powershell
-   $env:OVERTRAY_DEV_PFX_PASSWORD = 'the-password'
-   .\packaging\build-msix.ps1 -Dev
+   .\packaging\build-msix.ps1 -Dev -PfxPath overtray-dev.pfx -PfxPassword 'the-password'
    ```
 
 5. Grant notification access from the tray menu, then pair the phone as described above.

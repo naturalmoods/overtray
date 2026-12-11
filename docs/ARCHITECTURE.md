@@ -326,7 +326,7 @@ First-time setup on the Windows PC:
 4. `scripts/tailscale-serve.ps1`, essentially `tailscale serve --bg http://127.0.0.1:47800` (verify the exact syntax with `tailscale serve --help` for the installed version).
 5. Phone: install the Tailscale app and sign in to the same tailnet.
 
-Fast dev loop without full packaging: `dotnet run` is not enough because the notification listener needs package identity. Use `packaging/build-msix.ps1 -Dev` (signed with the local PFX), then `Add-AppxPackage`. If that turns out to be slow, switch to "packaging with external location" (sparse package), which gives the plain `bin` folder a package identity.
+Fast dev loop without full packaging: `dotnet run` is not enough because the notification listener needs package identity. Use `packaging/build-msix.ps1 -Dev` (signed with the dev certificate from `Cert:\CurrentUser\My`), then `Add-AppxPackage`. If that turns out to be slow, switch to "packaging with external location" (sparse package), which gives the plain `bin` folder a package identity.
 
 ## 9. CI/CD
 
@@ -449,7 +449,7 @@ Later: an `arm64` build as a matrix entry (`-r win-arm64`, `ProcessorArchitectur
 1. Locate the newest Windows SDK `makeappx.exe` and `signtool.exe` under `C:\Program Files (x86)\Windows Kits\10\bin\<version>\x64\`.
 2. Copy the `publish` output, the `Assets` folder and the manifest into a staging folder, replacing the `{Version}` and `{Publisher}` placeholders.
 3. `makeappx pack /d <staging> /p out\Overtray_<version>_x64.msix /o`
-4. Unless `-Unsigned`: `signtool sign /fd SHA256 /f <pfx> /p <password> /tr http://timestamp.digicert.com /td SHA256 <msix>`
+4. Unless `-Unsigned`: `signtool sign /fd SHA256 /f <pfx> /p <password> /tr http://timestamp.digicert.com /td SHA256 <msix>`. Without `-PfxPath`, `/s My /sha1 <thumbprint>` of the `<Publisher>` certificate in `Cert:\CurrentUser\My` replaces `/f` and `/p`.
 
 ### 9.5 Secrets and variables
 

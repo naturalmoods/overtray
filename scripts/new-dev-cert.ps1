@@ -7,7 +7,8 @@
     Creates "CN=Overtray Dev" in Cert:\CurrentUser\My and exports
     overtray-dev.pfx (private key, for signing) and overtray-dev.cer (public key, for
     trusting) next to this script's parent folder, i.e. the repository root.
-    With -Dev, packaging/build-msix.ps1 signs with that PFX.
+    packaging/build-msix.ps1 signs with the certificate straight from that store, without a
+    password; the PFX is only needed to sign on another PC (build-msix.ps1 -PfxPath).
 
     The PFX is ignored by git. Never commit it. Run scripts/install-dev-cert.ps1 once
     as administrator so Windows trusts the certificate for the MSIX.

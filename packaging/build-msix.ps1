@@ -19,12 +19,12 @@
     the subject scripts\new-dev-cert.ps1 creates.
 
 .PARAMETER PfxPath
-    Signing certificate. Relative paths are resolved against the repository root.
-    With -Dev it defaults to .\overtray-dev.pfx.
+    Signing certificate file. Relative paths are resolved against the repository root.
+    Without it the package is signed with the certificate whose subject equals -Publisher
+    from Cert:\CurrentUser\My, where scripts\new-dev-cert.ps1 creates it: no PFX password.
 
 .PARAMETER PfxPassword
-    PFX password. With -Dev it falls back to the OVERTRAY_DEV_PFX_PASSWORD environment
-    variable. Leave empty for an unprotected PFX.
+    PFX password, with -PfxPath. Leave empty for an unprotected PFX.
 
 .EXAMPLE
     .\packaging\build-msix.ps1 -Dev
@@ -104,9 +104,6 @@ if ($Dev) {
         throw 'Dev version overflow: delete the old out\Overtray_0.0.0.*_x64.msix files and build again.'
     }
     $Version = "0.0.0.$build"
-
-    if (-not $PfxPath) { $PfxPath = Join-Path $repoRoot 'overtray-dev.pfx' }
-    if (-not $PfxPassword) { $PfxPassword = $env:OVERTRAY_DEV_PFX_PASSWORD }
 }
 else {
     if (-not $Version) {
@@ -143,18 +140,31 @@ $makeappx = Find-SdkTool 'makeappx'
 if ($LASTEXITCODE -ne 0) { throw "makeappx failed with exit code $LASTEXITCODE." }
 
 if (-not $Unsigned) {
-    if (-not $PfxPath) {
-        throw 'A signing certificate is required: pass -PfxPath, or use -Unsigned.'
+    $signArguments = @('sign', '/fd', 'SHA256', '/tr', 'http://timestamp.digicert.com', '/td', 'SHA256')
+    if ($PfxPath) {
+        $PfxPath = Resolve-RepoPath $PfxPath
+        if (-not (Test-Path $PfxPath)) {
+            throw "PFX '$PfxPath' not found."
+        }
+        $signArguments += @('/f', $PfxPath)
+        if ($PfxPassword) { $signArguments += @('/p', $PfxPassword) }
     }
-    $PfxPath = Resolve-RepoPath $PfxPath
-    if (-not (Test-Path $PfxPath)) {
-        throw "PFX '$PfxPath' not found. Run scripts\new-dev-cert.ps1 first, or pass -PfxPath."
+    else {
+        # After new-dev-cert.ps1 -Force the old certificate stays in the store too: the one that
+        # expires last is the newest.
+        $certificate = Get-ChildItem Cert:\CurrentUser\My |
+            Where-Object { $_.Subject -eq $Publisher -and $_.HasPrivateKey } |
+            Sort-Object NotAfter -Descending |
+            Select-Object -First 1
+        if (-not $certificate) {
+            throw "No '$Publisher' certificate with a private key in Cert:\CurrentUser\My. Run scripts\new-dev-cert.ps1, pass -PfxPath, or use -Unsigned."
+        }
+        Write-Host "Signing with $Publisher from Cert:\CurrentUser\My ($($certificate.Thumbprint))"
+        $signArguments += @('/s', 'My', '/sha1', $certificate.Thumbprint)
     }
+    $signArguments += $msix
 
     $signtool = Find-SdkTool 'signtool'
-    $signArguments = @('sign', '/fd', 'SHA256', '/f', $PfxPath, '/tr', 'http://timestamp.digicert.com', '/td', 'SHA256')
-    if ($PfxPassword) { $signArguments += @('/p', $PfxPassword) }
-    $signArguments += $msix
     & $signtool @signArguments
     if ($LASTEXITCODE -ne 0) { throw "signtool failed with exit code $LASTEXITCODE." }
 }
