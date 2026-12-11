@@ -178,13 +178,13 @@ internal static class Endpoints
         }
     }
 
-    private static IResult ToggleDesktop(HttpContext context)
+    private static IResult ToggleDesktop(HttpContext context, ILogger<WebHost> log)
     {
         // Same CSRF guard as the audio endpoints: JSON only, which a cross-site form cannot send.
         if (!context.Request.HasJsonContentType())
             return Results.StatusCode(StatusCodes.Status415UnsupportedMediaType);
 
-        return DesktopActions.ToggleDesktop() ? Results.NoContent() : Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+        return DesktopActions.ToggleDesktop(log) ? Results.NoContent() : Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
     }
 
     // The output's peak level as 0..100, about 20 times a second while it changes. A stream of its

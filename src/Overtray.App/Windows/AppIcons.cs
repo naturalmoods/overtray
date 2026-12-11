@@ -34,26 +34,58 @@ internal sealed class AppIcons
     {
         var id = KeyFor(app);
         if (!_icons.ContainsKey(id))
-            _icons[id] = string.IsNullOrEmpty(appUserModelId) ? null : await ReadOnStaThreadAsync(appUserModelId).ConfigureAwait(false);
+            _icons[id] = await ReadOnStaThreadAsync(app, appUserModelId).ConfigureAwait(false);
 
         return IdFor(app);
     }
 
     // The Start menu entry of the app's AppUserModelId carries its icon, for Store and classic
     // (Win32) apps alike. AppDisplayInfo.GetLogo has none for classic apps such as Thunderbird.
-    private static Task<byte[]?> ReadOnStaThreadAsync(string appUserModelId)
+    private static Task<byte[]?> ReadOnStaThreadAsync(string app, string? appUserModelId)
     {
         var done = new TaskCompletionSource<byte[]?>(TaskCreationOptions.RunContinuationsAsynchronously);
 
         // Shell items want a single-threaded apartment; the polling loop runs on the thread pool.
-        var thread = new Thread(() => done.SetResult(Read(appUserModelId))) { IsBackground = true };
+        var thread = new Thread(() => done.SetResult(Read(appUserModelId) ?? Read(StartMenuIdByName(app)))) { IsBackground = true };
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
         return done.Task;
     }
 
-    private static byte[]? Read(string appUserModelId)
+    // Some apps notify under an id of their own that the Start menu does not list: Thunderbird's
+    // toasts come from "ThunderbirdToast-<hash>", its Start menu entry is "<hash>". Then the entry
+    // with the app's display name is the one.
+    private static string? StartMenuIdByName(string app)
     {
+        try
+        {
+            dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application", throwOnError: true)!)!;
+            try
+            {
+                foreach (dynamic item in shell.NameSpace("shell:AppsFolder").Items())
+                {
+                    if (string.Equals((string)item.Name, app, StringComparison.OrdinalIgnoreCase))
+                        return (string)item.Path;
+                }
+
+                return null;
+            }
+            finally
+            {
+                Marshal.ReleaseComObject(shell);
+            }
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    private static byte[]? Read(string? appUserModelId)
+    {
+        if (string.IsNullOrEmpty(appUserModelId))
+            return null;
+
         try
         {
             var iid = typeof(IShellItemImageFactory).GUID;

@@ -211,6 +211,7 @@ body[data-link='live'] .link-screen {
 /* ---------- Top bar ---------- */
 
 .topbar {
+  position: relative;
   flex: none;
   display: flex;
   align-items: center;
@@ -255,6 +256,17 @@ body[data-link='live'] .link-screen {
 .system-load b {
   color: var(--muted);
   font-weight: 600;
+}
+
+/* On a narrow phone the two readings stack, leaving the middle of the bar to the PC circle. */
+@media (max-width: 480px) {
+  .system-load {
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0;
+    margin-inline-end: 0;
+    line-height: 1.25;
+  }
 }
 
 .icon-button {
@@ -1171,120 +1183,193 @@ body[data-link='live'] .link-screen {
 
 /* ---------- Output sheet ---------- */
 
-/* ---------- PC drawer: liquid pulled down from the top edge (shapes drawn in app.js) ---------- */
+/* ---------- PC menu: a small circle in the middle of the top bar that splits into actions (gooey morph) ---------- */
 
-.pc-drawer {
-  position: fixed;
-  inset: 0;
-  z-index: 25;
-  pointer-events: none;
-}
-
-body:not([data-link='live']) .pc-drawer {
-  display: none;
-}
-
-.pc-scrim {
+.pc-menu {
+  --goo-ease: cubic-bezier(0.34, 1.56, 0.64, 1);
   position: absolute;
-  inset: 0;
-  background: rgba(5, 4, 4, 0.55);
-  opacity: 0;
+  left: 50%;
+  top: 50%;
+  z-index: 5;
+  width: 36px;
+  height: 36px;
+  margin: -18px 0 0 -18px;
 }
 
-.pc-drawer.open .pc-scrim {
-  pointer-events: auto;
-}
-
-.pc-liquid {
+/* (0, 0) of the viewBox is the centre of the small circle. */
+.pc-goo {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  left: -102px;
+  top: -42px;
+  width: 240px;
+  height: 180px;
   overflow: visible;
+  pointer-events: none;
+  filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.45));
 }
 
-#pc-liquid {
-  /* Dark at the top, a warmer tone towards the edge you pull. */
-  fill: url(#pc-liquid-fill);
-  stroke: var(--border-strong);
-  stroke-width: 1;
-  filter: drop-shadow(0 14px 28px rgba(0, 0, 0, 0.45));
+/* Only the shape matters: the filter repaints it in one colour. */
+.pc-blob {
+  fill: #000;
 }
 
-.pc-panel {
+/* Each satellite: where it lands on an arc below the circle, and a stagger so they peel off one
+   after another. */
+.pc-menu [data-slot='1'] {
+  --x: -50px;
+  --y: 29px;
+  --delay: 70ms;
+}
+
+.pc-menu [data-slot='2'] {
+  --x: 0px;
+  --y: 58px;
+  --delay: 0ms;
+}
+
+.pc-menu [data-slot='3'] {
+  --x: 50px;
+  --y: 29px;
+  --delay: 140ms;
+}
+
+.pc-blob:not(.pc-tail)[data-slot],
+.pc-sat {
+  transform: translate(0, 0) scale(0.5);
+  transition: transform 520ms cubic-bezier(0.5, 0, 0.3, 1.25) var(--delay);
+}
+
+.pc-menu.open .pc-blob:not(.pc-tail)[data-slot],
+.pc-menu.open .pc-sat {
+  transform: translate(var(--x), var(--y)) scale(1);
+  transition: transform 750ms var(--goo-ease) var(--delay);
+}
+
+/* The trailing drop: it follows its circle out, stretches the neck, thins and is gone; on the way
+   back it gathers again under the small circle. */
+.pc-tail {
+  animation: pc-tail-in 520ms ease-in both var(--delay);
+}
+
+.pc-menu.open .pc-tail {
+  animation: pc-tail-out 800ms cubic-bezier(0.25, 0.6, 0.3, 1) both var(--delay);
+}
+
+@keyframes pc-tail-out {
+  0% { transform: translate(0, 0) scale(1); }
+  40% { transform: translate(calc(var(--x) * 0.42), calc(var(--y) * 0.42)) scale(0.8); }
+  100% { transform: translate(calc(var(--x) * 0.72), calc(var(--y) * 0.72)) scale(0); }
+}
+
+@keyframes pc-tail-in {
+  0% { transform: translate(calc(var(--x) * 0.75), calc(var(--y) * 0.75)) scale(0); }
+  45% { transform: translate(calc(var(--x) * 0.45), calc(var(--y) * 0.45)) scale(0.75); }
+  100% { transform: translate(0, 0) scale(0.9); }
+}
+
+/* The small circle wobbles like a drop as it lets go of the others and as they land back. */
+.pc-blob-main,
+.pc-toggle {
+  animation: pc-wobble-in 620ms ease-out 260ms;
+}
+
+.pc-menu.open .pc-blob-main,
+.pc-menu.open .pc-toggle {
+  animation: pc-wobble-out 700ms ease-out;
+}
+
+@keyframes pc-wobble-out {
+  20% { transform: scale(1.14, 0.88); }
+  45% { transform: scale(0.92, 1.08); }
+  70% { transform: scale(1.04, 0.97); }
+}
+
+@keyframes pc-wobble-in {
+  25% { transform: scale(0.9, 1.1); }
+  55% { transform: scale(1.06, 0.95); }
+  80% { transform: scale(0.98, 1.02); }
+}
+
+.pc-sat {
   position: absolute;
-  top: env(safe-area-inset-top, 0px);
-  left: calc(var(--page) + env(safe-area-inset-left, 0px));
-  right: calc(var(--page) + env(safe-area-inset-right, 0px));
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  padding-top: var(--page);
+  left: -2px;
+  top: -2px;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--accent);
   opacity: 0;
-  pointer-events: auto;
+  cursor: pointer;
+  transition:
+    transform 550ms var(--goo-ease) var(--delay),
+    opacity 200ms ease-out var(--delay);
 }
 
-.pc-action {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-height: var(--control-height);
-  padding: 0 var(--space-4);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  background: var(--surface-raised);
-  color: var(--text);
-  font: inherit;
-  font-size: var(--fs-control);
-  font-weight: 600;
-  text-align: start;
+/* The icons show once their circle has left the small one. */
+.pc-menu.open .pc-sat {
+  opacity: 1;
+  transition:
+    transform 550ms var(--goo-ease) var(--delay),
+    opacity 250ms ease-out calc(var(--delay) + 150ms);
+}
+
+.pc-sat svg {
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+}
+
+.pc-sat[data-demo] {
+  color: var(--muted);
+}
+
+.pc-toggle {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+  background: none;
+  color: var(--accent);
   cursor: pointer;
 }
 
-.pc-action svg {
-  width: 22px;
-  height: 22px;
-  fill: var(--accent);
+.pc-toggle svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  transition: transform 400ms var(--goo-ease);
 }
 
-.pc-action:active {
-  border-color: var(--accent);
+.pc-menu.open .pc-toggle svg {
+  transform: rotate(45deg);
 }
 
-.pc-action:focus-visible,
-.pc-tab:focus-visible {
+.pc-toggle:focus-visible,
+.pc-sat:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
-/* The grab area rides on the drop (app.js moves it); the dot marks where to pull. */
-.pc-tab {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 64px;
-  height: 40px;
-  padding: 0;
-  border: 0;
-  border-radius: 0 0 24px 24px;
-  background: none;
-  cursor: grab;
-  pointer-events: auto;
-  touch-action: none;
+/* A demo action answers with a small shake instead of doing something. */
+.pc-sat.nudge svg {
+  animation: pc-nudge 420ms ease-in-out;
 }
 
-.pc-tab::after {
-  content: '';
-  position: absolute;
-  left: 50%;
-  /* The tab starts 6px above the liquid's edge: the dot sits halfway down the drop. */
-  top: calc(6px + var(--drop, 16px) * 0.5 - 3px);
-  width: 6px;
-  height: 6px;
-  margin-left: -3px;
-  border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 8px rgba(242, 176, 70, 0.6);
+@keyframes pc-nudge {
+  20% { transform: translateX(-3px) rotate(-8deg); }
+  45% { transform: translateX(3px) rotate(6deg); }
+  70% { transform: translateX(-2px) rotate(-3deg); }
 }
 
 .sheet {

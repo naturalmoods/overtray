@@ -28,6 +28,9 @@ const STRINGS = {
     pcActions: 'PC',
     showDesktop: 'Show desktop',
     desktopError: 'Could not reach the desktop.',
+    lock: 'Lock',
+    sleep: 'Sleep',
+    demo: 'Demo only, not wired up yet',
   },
 };
 
@@ -559,7 +562,7 @@ function setLive(value) {
     pollLoad();
     revealApp(playJoin());
   } else if (!value && wasLive) {
-    if (pcOpen) setPcOpen(false, { focus: false, instant: true });
+    closePcMenu(false);
     closeOutputSheet(false);
     closeDetail(false);
     closeHistory(false);
@@ -826,184 +829,58 @@ function showAudioError(key = 'audioError') {
   audioErrorTimer = setTimeout(() => { audioError.hidden = true; }, 4000);
 }
 
-// ---------- PC drawer: a drop of liquid that stretches into a panel ----------
-// Resting, a small drop hangs from the top edge. Pulled, its tip follows the finger, it widens
-// and then drags the whole panel down after it. Released, springs carry it home with a little
-// jelly wobble; open, the drop is left as a knob at the panel's bottom edge to pull it back up.
-const pcDrawer = document.getElementById('pc-drawer');
-const pcLiquid = document.getElementById('pc-liquid');
-const pcPanel = document.getElementById('pc-panel');
-const pcTab = document.getElementById('pc-tab');
-const pcScrim = document.getElementById('pc-scrim');
+// ---------- PC menu: gooey morph from a small circle in the top bar ----------
+const pcMenu = document.getElementById('pc-menu');
+const pcToggle = document.getElementById('pc-toggle');
 const pcDesktop = document.getElementById('pc-desktop');
-const pcError = document.getElementById('pc-error');
-const PC_DROP = { depth: 21, half: 24 }; // resting drop, px
-const PC_KNOB = { depth: 10, half: 34 }; // what is left of it under the open panel
-// Stiffness and damping per value: the panel settles with a small overshoot, the drop jiggles.
-const pcSprings = {
-  base: { x: 0, v: 0, to: 0, k: 170, c: 15 }, // the panel's bottom edge below the safe area
-  depth: { x: PC_DROP.depth, v: 0, to: PC_DROP.depth, k: 240, c: 11 },
-  half: { x: PC_DROP.half, v: 0, to: PC_DROP.half, k: 200, c: 14 },
-  centre: { x: 0, v: 0, to: 0, k: 200, c: 20 },
-};
-let pcOpen = false;
-let pcHeight = 0;
-let pcFrame = 0;
-let pcLastFrame = 0;
-let pcDrag = null;
+const pcSatellites = [...pcMenu.querySelectorAll('.pc-sat')];
 
-const pcSafeTop = () => parseFloat(getComputedStyle(document.body).paddingTop) - parseFloat(cssColor('--page'));
-
-function drawPc() {
-  const width = window.innerWidth;
-  const top = pcSafeTop();
-  const s = pcSprings;
-  const edge = top + Math.max(0, s.base.x);
-  const centre = s.centre.x;
-  const half = Math.max(8, s.half.x);
-  const tip = edge + Math.max(0, s.depth.x);
-  // The edge runs flat, eases into a neck, rounds off at the tip and mirrors back.
-  pcLiquid.setAttribute('d', [
-    `M-2 -2 H${width + 2} V${edge}`,
-    `H${centre + half * 1.7}`,
-    `C${centre + half * 0.9} ${edge} ${centre + half * 0.95} ${tip} ${centre} ${tip}`,
-    `C${centre - half * 0.95} ${tip} ${centre - half * 0.9} ${edge} ${centre - half * 1.7} ${edge}`,
-    'H-2 Z',
-  ].join(' '));
-
-  const open = pcHeight ? Math.min(1, Math.max(0, s.base.x / pcHeight)) : 0;
-  pcPanel.style.transform = `translateY(${(s.base.x - pcHeight).toFixed(1)}px)`;
-  pcPanel.style.opacity = String(Math.min(1, Math.max(0, (open - 0.55) / 0.45)));
-  pcScrim.style.opacity = String(open);
-  // The tab rides on the drop: the grab area is always where the liquid ends.
-  pcTab.style.transform = `translate(${(centre - 32).toFixed(1)}px, ${(edge - 6).toFixed(1)}px)`;
-  pcTab.style.height = `${Math.max(40, s.depth.x + 18).toFixed(0)}px`;
-  pcTab.style.setProperty('--drop', `${Math.max(0, s.depth.x).toFixed(1)}px`);
+function setPcMenu(open) {
+  pcMenu.classList.toggle('open', open);
+  pcToggle.setAttribute('aria-expanded', String(open));
+  for (const button of pcSatellites) button.inert = !open;
 }
 
-function stepPc(now) {
-  const elapsed = Math.min(0.032, (now - pcLastFrame) / 1000);
-  pcLastFrame = now;
-  let moving = false;
-  for (const spring of Object.values(pcSprings)) {
-    if (reducedMotion.matches) {
-      spring.x = spring.to;
-      spring.v = 0;
-      continue;
-    }
-    spring.v += (-spring.k * (spring.x - spring.to) - spring.c * spring.v) * elapsed;
-    spring.x += spring.v * elapsed;
-    if (Math.abs(spring.v) > 0.5 || Math.abs(spring.x - spring.to) > 0.3) moving = true;
-    else {
-      spring.x = spring.to;
-      spring.v = 0;
-    }
-  }
-  drawPc();
-  pcFrame = moving ? requestAnimationFrame(stepPc) : 0;
-}
-
-function animatePc() {
-  if (pcFrame) return;
-  pcLastFrame = performance.now();
-  pcFrame = requestAnimationFrame(stepPc);
-}
-
-function setPcOpen(open, { focus = true, instant = false } = {}) {
-  pcOpen = open;
-  pcHeight = pcPanel.offsetHeight + 12;
-  const s = pcSprings;
-  s.base.to = open ? pcHeight : 0;
-  s.depth.to = open ? PC_KNOB.depth : PC_DROP.depth;
-  s.half.to = open ? PC_KNOB.half : PC_DROP.half;
-  s.centre.to = window.innerWidth / 2;
-  pcDrawer.classList.toggle('open', open);
-  pcTab.setAttribute('aria-expanded', String(open));
-  pcPanel.inert = !open;
-  app.inert = open;
-  if (!open) pcError.hidden = true;
-  if (instant) {
-    for (const spring of Object.values(s)) {
-      spring.x = spring.to;
-      spring.v = 0;
-    }
-    drawPc();
-  } else {
-    animatePc();
-  }
-  if (focus) (open ? pcDesktop : pcTab).focus({ preventScroll: true });
-}
-
-function closePc() {
-  if (!pcOpen) return false;
-  setPcOpen(false);
+function closePcMenu(refocus = true) {
+  if (!pcMenu.classList.contains('open')) return false;
+  setPcMenu(false);
+  if (refocus && pcMenu.contains(document.activeElement)) pcToggle.focus({ preventScroll: true });
   return true;
 }
 
-function setupPcDrawer() {
-  pcSprings.centre.x = pcSprings.centre.to = window.innerWidth / 2;
-  drawPc();
-
-  pcTab.addEventListener('pointerdown', (event) => {
-    pcTab.setPointerCapture(event.pointerId);
-    cancelAnimationFrame(pcFrame);
-    pcFrame = 0;
-    pcHeight = pcPanel.offsetHeight + 12;
-    pcDrag = { x: event.clientX, y: event.clientY, moved: false, fromOpen: pcOpen, pull: 0 };
+function setupPcMenu() {
+  pcToggle.addEventListener('click', () => setPcMenu(!pcMenu.classList.contains('open')));
+  // A tap anywhere else folds the circles back in.
+  document.addEventListener('pointerdown', (event) => {
+    if (pcMenu.contains(event.target) || !closePcMenu(false)) return;
+    // That tap only folds the menu; it must not also open the card under the finger.
+    document.addEventListener('click', (click) => {
+      click.stopPropagation();
+      click.preventDefault();
+    }, { capture: true, once: true });
   });
-  pcTab.addEventListener('pointermove', (event) => {
-    if (!pcDrag) return;
-    const s = pcSprings;
-    const dy = event.clientY - pcDrag.y;
-    if (Math.abs(dy) > 6) pcDrag.moved = true;
-    if (!pcDrag.moved) return;
-    pcDrag.pull = dy;
-    s.centre.x = window.innerWidth / 2 + (event.clientX - pcDrag.x) * 0.35;
-    if (pcDrag.fromOpen) {
-      s.base.x = Math.min(pcHeight + 40, Math.max(0, pcHeight + dy));
-      s.depth.x = PC_KNOB.depth + Math.max(0, -dy) * 0.12;
-      s.half.x = PC_KNOB.half;
-    } else {
-      // First the drop stretches after the finger, then the panel follows.
-      const pull = Math.max(0, dy);
-      s.base.x = Math.min(pcHeight + 40, Math.max(0, pull - 50) * 0.75);
-      s.depth.x = Math.min(80, PC_DROP.depth + pull - s.base.x);
-      s.half.x = PC_DROP.half + Math.min(pull, 200) * 0.15;
-    }
-    for (const spring of Object.values(s)) spring.v = 0;
-    drawPc();
-  });
-  const release = () => {
-    if (!pcDrag) return;
-    const { moved, fromOpen, pull } = pcDrag;
-    pcDrag = null;
-    if (!moved) setPcOpen(!pcOpen);
-    else if (fromOpen) setPcOpen(pull > -50, { focus: false });
-    else setPcOpen(pull > 70, { focus: false });
-  };
-  pcTab.addEventListener('pointerup', release);
-  pcTab.addEventListener('pointercancel', release);
-  // Keyboard and screen readers: the tab is a plain toggle button.
-  pcTab.addEventListener('click', (event) => {
-    if (event.detail === 0) setPcOpen(!pcOpen);
-  });
-  pcScrim.addEventListener('click', () => closePc());
 
   pcDesktop.addEventListener('click', () => {
-    pcError.hidden = true;
     postJson('/api/pc/desktop', {}).then(() => {
       vibrate();
-      setTimeout(() => setPcOpen(false, { focus: false }), 200);
+      setTimeout(() => closePcMenu(), 250);
     }, () => {
-      pcError.textContent = t('desktopError');
-      pcError.hidden = false;
+      pcDesktop.classList.remove('nudge');
+      requestAnimationFrame(() => pcDesktop.classList.add('nudge'));
+      announcer.textContent = t('desktopError');
     });
   });
 
-  window.addEventListener('resize', () => {
-    if (pcOpen) pcHeight = pcPanel.offsetHeight + 12;
-    setPcOpen(pcOpen, { focus: false, instant: true });
-  });
+  for (const button of pcSatellites.filter((item) => item.hasAttribute('data-demo'))) {
+    button.title = t('demo');
+    button.addEventListener('click', () => {
+      button.classList.remove('nudge');
+      requestAnimationFrame(() => button.classList.add('nudge'));
+      announcer.textContent = t('demo');
+    });
+    button.addEventListener('animationend', () => button.classList.remove('nudge'));
+  }
+  pcDesktop.addEventListener('animationend', () => pcDesktop.classList.remove('nudge'));
 }
 
 function postJson(url, body) {
@@ -1302,11 +1179,11 @@ function init() {
   });
 
   linkBig.addEventListener('click', reconnectNow);
-  setupPcDrawer();
+  setupPcMenu();
   historyOpen.addEventListener('click', openHistory);
   historyClose.addEventListener('click', () => closeHistory());
   document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && !closePc() && !closeOutputSheet() && !closeDetail()) closeHistory();
+    if (event.key === 'Escape' && !closePcMenu() && !closeOutputSheet() && !closeDetail()) closeHistory();
   });
 
   latest.addEventListener('click', (event) => {

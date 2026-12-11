@@ -1,4 +1,5 @@
-using System.Reflection;
+using System.Runtime.InteropServices;
+using Microsoft.Extensions.Logging;
 
 namespace Overtray.App.Windows;
 
@@ -6,39 +7,30 @@ namespace Overtray.App.Windows;
 // or a command.
 internal static class DesktopActions
 {
+    private const uint WmCommand = 0x0111;
+
+    // The taskbar's own "Show desktop" command, the one Win+D sends. Not documented, but stable
+    // since Windows 7. Shell.Application.ToggleDesktop returned success from this process and did
+    // nothing (tested on Windows 11), while the same call from PowerShell worked.
+    private const int ToggleDesktopCommand = 407;
+
     // Shows the desktop, or brings the windows back when it is already shown: the same as Win+D.
-    public static bool ToggleDesktop()
+    public static bool ToggleDesktop(ILogger log)
     {
-        var done = false;
-        var thread = new Thread(() =>
-        {
-            object? shell = null;
-            try
-            {
-                // Shell.Application is the documented automation object (IShellDispatch4.ToggleDesktop).
-                var type = Type.GetTypeFromProgID("Shell.Application");
-                if (type is null)
-                    return;
+        var taskbar = FindWindow("Shell_TrayWnd", null);
+        var done = taskbar != IntPtr.Zero && PostMessage(taskbar, WmCommand, ToggleDesktopCommand, IntPtr.Zero);
+        if (done)
+            log.LogInformation("Show desktop sent to the taskbar");
+        else
+            log.LogWarning("Show desktop failed: no taskbar window (Explorer not running?)");
 
-                shell = Activator.CreateInstance(type);
-                type.InvokeMember("ToggleDesktop", BindingFlags.InvokeMethod, null, shell, null);
-                done = true;
-            }
-            catch (Exception)
-            {
-                // No shell (Explorer restarting): the phone shows the failure.
-            }
-            finally
-            {
-                if (shell is not null)
-                    System.Runtime.InteropServices.Marshal.ReleaseComObject(shell);
-            }
-        });
-
-        // Shell automation objects live in a single-threaded apartment.
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        thread.Join();
         return done;
     }
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "FindWindowW", ExactSpelling = true)]
+    private static extern IntPtr FindWindow(string className, string? windowName);
+
+    [DllImport("user32.dll", EntryPoint = "PostMessageW", ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool PostMessage(IntPtr window, uint message, nint wParam, IntPtr lParam);
 }

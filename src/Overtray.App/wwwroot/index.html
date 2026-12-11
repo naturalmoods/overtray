@@ -14,7 +14,7 @@
     <link rel="apple-touch-icon" href="/icons/icon-180.png">
     <link rel="preload" href="fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="fonts/GeistMono-Variable.woff2" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="style.css?v=21">
+    <link rel="stylesheet" href="style.css?v=28">
   </head>
   <body data-link="connecting">
     <section id="unpaired" class="screen-message" hidden>
@@ -49,6 +49,47 @@
             </svg>
             <span class="connection-text sr-only" data-i18n="connecting">Connecting…</span>
           </span>
+        </div>
+        <div id="pc-menu" class="pc-menu">
+          <!-- Circles under a goo filter (blur, then a hard alpha curve): they merge while close and
+               split apart as they fly out. The buttons above them keep the icons crisp. -->
+          <svg class="pc-goo" viewBox="-120 -60 240 180" aria-hidden="true">
+            <defs>
+              <!-- A fixed region: one fitted to the moving circles lagged behind them and cut them.
+                   The matrix paints one flat colour (#2e261e) and sharpens the blurred alpha, so
+                   the edges do not lighten where the blur is pulled back to opaque. -->
+              <filter id="pc-goo-filter" filterUnits="userSpaceOnUse" x="-120" y="-60" width="240" height="180" color-interpolation-filters="sRGB">
+                <feGaussianBlur stdDeviation="7"/>
+                <feColorMatrix values="0 0 0 0 0.18  0 0 0 0 0.149  0 0 0 0 0.118  0 0 0 20 -8"/>
+              </filter>
+            </defs>
+            <g filter="url(#pc-goo-filter)">
+              <circle class="pc-blob" data-slot="1" r="20"/>
+              <circle class="pc-blob" data-slot="2" r="20"/>
+              <circle class="pc-blob" data-slot="3" r="20"/>
+              <!-- Drops that trail each circle out and thin away, so it reads as pulled liquid. -->
+              <circle class="pc-blob pc-tail" data-slot="1" r="13"/>
+              <circle class="pc-blob pc-tail" data-slot="2" r="13"/>
+              <circle class="pc-blob pc-tail" data-slot="3" r="13"/>
+              <circle class="pc-blob pc-blob-main" r="18"/>
+            </g>
+          </svg>
+          <button id="pc-desktop" class="pc-sat" data-slot="1" type="button" inert>
+            <svg class="ph" viewBox="0 0 256 256" aria-hidden="true"><path d="M208,40H48A24,24,0,0,0,24,64V176a24,24,0,0,0,24,24h72v16H96a8,8,0,0,0,0,16h64a8,8,0,0,0,0-16H136V200h72a24,24,0,0,0,24-24V64A24,24,0,0,0,208,40Zm8,136a8,8,0,0,1-8,8H48a8,8,0,0,1-8-8V64a8,8,0,0,1,8-8H208a8,8,0,0,1,8,8Z"/></svg>
+            <span class="sr-only" data-i18n="showDesktop">Show desktop</span>
+          </button>
+          <button class="pc-sat" data-slot="2" data-demo type="button" inert>
+            <svg class="ph" viewBox="0 0 256 256" aria-hidden="true"><path d="M208,80H176V56a48,48,0,0,0-96,0V80H48A16,16,0,0,0,32,96V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V96A16,16,0,0,0,208,80ZM96,56a32,32,0,0,1,64,0V80H96ZM208,208H48V96H208V208Z"/></svg>
+            <span class="sr-only" data-i18n="lock">Lock</span>
+          </button>
+          <button class="pc-sat" data-slot="3" data-demo type="button" inert>
+            <svg class="ph" viewBox="0 0 256 256" aria-hidden="true"><path d="M233.54,142.23a8,8,0,0,0-8-2,88.08,88.08,0,0,1-109.8-109.8,8,8,0,0,0-10-10,104.84,104.84,0,0,0-52.91,37A104,104,0,0,0,136,224a103.09,103.09,0,0,0,62.52-20.88,104.84,104.84,0,0,0,37-52.91A8,8,0,0,0,233.54,142.23ZM188.9,190.34A88,88,0,0,1,65.66,67.11a89,89,0,0,1,31.4-26A106,106,0,0,0,96,56,104.11,104.11,0,0,0,200,160a106,106,0,0,0,14.92-1.06A89,89,0,0,1,188.9,190.34Z"/></svg>
+            <span class="sr-only" data-i18n="sleep">Sleep</span>
+          </button>
+          <button id="pc-toggle" class="pc-toggle" type="button" aria-expanded="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg>
+            <span class="sr-only" data-i18n="pcActions">PC</span>
+          </button>
         </div>
         <div class="topbar-actions">
           <p id="system-load" class="system-load" title="PC load" hidden>
@@ -109,31 +150,6 @@
       </section>
     </div>
 
-    <!-- PC actions: a drop hangs from the top edge; pulled down, it stretches into a panel. -->
-    <div id="pc-drawer" class="pc-drawer">
-      <div id="pc-scrim" class="pc-scrim"></div>
-      <svg class="pc-liquid" aria-hidden="true">
-        <defs>
-          <linearGradient id="pc-liquid-fill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stop-color="#1a1716"/>
-            <stop offset="1" stop-color="#2a231d"/>
-          </linearGradient>
-        </defs>
-        <path id="pc-liquid"/>
-      </svg>
-      <section id="pc-panel" class="pc-panel" aria-labelledby="pc-title" inert>
-        <h2 id="pc-title" class="sheet-title" data-i18n="pcActions">PC</h2>
-        <button id="pc-desktop" class="pc-action" type="button">
-          <svg class="ph" viewBox="0 0 256 256" aria-hidden="true"><path d="M208,40H48A24,24,0,0,0,24,64V176a24,24,0,0,0,24,24h72v16H96a8,8,0,0,0,0,16h64a8,8,0,0,0,0-16H136V200h72a24,24,0,0,0,24-24V64A24,24,0,0,0,208,40Zm8,136a8,8,0,0,1-8,8H48a8,8,0,0,1-8-8V64a8,8,0,0,1,8-8H208a8,8,0,0,1,8,8Z"/></svg>
-          <span data-i18n="showDesktop">Show desktop</span>
-        </button>
-        <p id="pc-error" class="error" role="status" hidden></p>
-      </section>
-      <button id="pc-tab" class="pc-tab" type="button" aria-expanded="false" aria-controls="pc-panel">
-        <span class="sr-only" data-i18n="pcActions">PC</span>
-      </button>
-    </div>
-
     <div id="output-sheet" class="sheet" aria-hidden="true">
       <div id="output-scrim" class="sheet-scrim"></div>
       <section class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="output-sheet-title">
@@ -164,6 +180,6 @@
 
     <p id="announcer" class="sr-only" aria-live="polite" aria-atomic="true"></p>
 
-    <script src="app.js?v=16" defer></script>
+    <script src="app.js?v=19" defer></script>
   </body>
 </html>
