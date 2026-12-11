@@ -200,6 +200,26 @@ public sealed class EventQueueTests
     }
 
     [Fact]
+    public void Dismissed_marks_the_history_item_once()
+    {
+        var queue = new EventQueue();
+        queue.PublishNotification(Item(1, "first"));
+        queue.PublishNotification(Item(2, "second"));
+
+        var dismissed = queue.PublishNotificationDismissed(1);
+
+        Assert.NotNull(dismissed);
+        Assert.Equal(PanelEventTypes.NotificationDismissed, dismissed.Type);
+        Assert.Equal("""{"id":1}""", dismissed.Data);
+        Assert.Equal([false, true], queue.GetState().Notifications.Select(item => item.Dismissed));
+
+        // Already dismissed, or never in the history: nothing to tell the phone.
+        Assert.Null(queue.PublishNotificationDismissed(1));
+        Assert.Null(queue.PublishNotificationDismissed(99));
+        Assert.Equal(dismissed.Seq, queue.Seq);
+    }
+
+    [Fact]
     public void Json_options_use_camel_case_and_iso_time()
     {
         var item = new NotificationItem(
@@ -209,7 +229,7 @@ public sealed class EventQueueTests
             ["Anna", "Hi"]);
 
         Assert.Equal(
-            """{"id":7,"app":"Teams","time":"2026-12-05T19:41:03+00:00","lines":["Anna","Hi"]}""",
+            """{"id":7,"app":"Teams","time":"2026-12-05T19:41:03+00:00","lines":["Anna","Hi"],"iconId":null,"dismissed":false}""",
             JsonSerializer.Serialize(item, OvertrayJson.Options));
 
         var audio = new AudioState(true, "dev-1", [new AudioDevice("dev-1", "Speakers")], 0.5f, true);

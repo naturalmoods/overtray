@@ -25,6 +25,7 @@ internal sealed class WebHost : IAsyncDisposable
         SessionStore sessions,
         AudioOutputService audio,
         SseConnections connections,
+        AppIcons icons,
         ILoggerFactory logs)
     {
         WebApplicationBuilder builder = WebApplication.CreateBuilder(new WebApplicationOptions
@@ -41,6 +42,7 @@ internal sealed class WebHost : IAsyncDisposable
         builder.Services.AddSingleton(sessions);
         builder.Services.AddSingleton(audio);
         builder.Services.AddSingleton(connections);
+        builder.Services.AddSingleton(icons);
 
         // Loopback only: tailscale serve terminates TLS and is the only way in.
         builder.WebHost.ConfigureKestrel(options =>

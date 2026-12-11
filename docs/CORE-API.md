@@ -33,7 +33,10 @@ public sealed record AudioState(bool Available, string? DefaultId, IReadOnlyList
 ```csharp
 // Notifications/NotificationItem.cs
 // Id = Windows UserNotification.Id. Lines in original order.
-public sealed record NotificationItem(long Id, string App, DateTimeOffset Time, IReadOnlyList<string> Lines);
+// IconId: key of the app's logo (served by the App at /api/icons/{IconId}), null when there is none.
+// Dismissed: no longer in the Windows notification center.
+public sealed record NotificationItem(long Id, string App, DateTimeOffset Time, IReadOnlyList<string> Lines,
+    string? IconId = null, bool Dismissed = false);
 
 // Notifications/NotificationDedup.cs
 public enum DedupResult { New, Updated, Duplicate }
@@ -46,8 +49,9 @@ public sealed class NotificationDedup
     // Also Duplicate: a *different* id whose content hash equals an item seen in the last 10 seconds
     // (apps that remove and re-add the same toast).
     public DedupResult Observe(NotificationItem item);
-    // Forget ids that are no longer in the notification center (bounds memory).
-    public void RetainOnly(IReadOnlyCollection<long> presentIds);
+    // Forget ids that are no longer in the notification center (bounds memory) and return them,
+    // except an id whose content hash is still present under another id (remove-and-re-add).
+    public IReadOnlyList<long> RetainOnly(IReadOnlyCollection<long> presentIds);
 }
 
 // Notifications/BurstLimiter.cs
@@ -70,6 +74,7 @@ public static class PanelEventTypes
 {
     public const string Notification = "notification";
     public const string NotificationUpdate = "notification-update";
+    public const string NotificationDismissed = "notification-dismissed";
     public const string Audio = "audio";
     public const string Reset = "reset";
 }
@@ -87,6 +92,8 @@ public sealed class EventQueue
     public long Seq { get; }                     // last assigned seq, 0 if none
     public PanelEvent PublishNotification(NotificationItem item);        // also pushes to history (newest first, max historySize)
     public PanelEvent PublishNotificationUpdate(NotificationItem item);  // replaces the item with the same Id in history if present
+    // Marks the history item Dismissed; data {"id":n}. null (no event) when the id is not in history or already dismissed.
+    public PanelEvent? PublishNotificationDismissed(long id);
     public PanelEvent PublishAudio(AudioState state);                    // also stores the current audio state
     public StateSnapshot GetState();                                     // Audio defaults to AudioState.Unavailable
     // Atomic replay + live subscription (no gap, no duplicate between them).

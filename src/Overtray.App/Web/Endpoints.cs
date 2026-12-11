@@ -27,6 +27,7 @@ internal static class Endpoints
         app.MapGet("/api/events", StreamAsync);
         app.MapPost("/api/audio/default", SetDefaultAsync);
         app.MapPost("/api/audio/volume", SetVolumeAsync);
+        app.MapGet("/api/icons/{id}", GetIcon);
         app.MapGet("/healthz", () => Results.Ok());
     }
 
@@ -55,6 +56,16 @@ internal static class Endpoints
 
         log.LogInformation("pairing succeeded");
         return Results.NoContent();
+    }
+
+    private static IResult GetIcon(string id, HttpContext context, AppIcons icons)
+    {
+        if (icons.Get(id) is not { } icon)
+            return Results.NotFound();
+
+        // The id stands for an app name, and the logo behind it does not change while the app runs.
+        context.Response.Headers.CacheControl = "private, max-age=86400";
+        return Results.Bytes(icon.Bytes, icon.ContentType);
     }
 
     private static async Task<IResult> SetDefaultAsync(HttpContext context, AudioOutputService audio)

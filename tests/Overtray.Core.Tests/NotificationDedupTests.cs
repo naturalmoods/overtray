@@ -48,6 +48,23 @@ public sealed class NotificationDedupTests
     }
 
     [Fact]
+    public void RetainOnly_returns_the_gone_ids_but_not_re_added_content()
+    {
+        var time = new FakeTimeProvider(Created);
+        var dedup = new NotificationDedup(time);
+
+        dedup.AddBaseline(Item(1, "baseline"));
+        Assert.Equal(DedupResult.New, dedup.Observe(Item(2, "hello")));
+        Assert.Equal(DedupResult.New, dedup.Observe(Item(3, "bye")));
+        Assert.Empty(dedup.RetainOnly(new long[] { 1, 2, 3 }));
+
+        // 2 is removed and re-added as 4 with the same content: still on the PC, so not gone.
+        Assert.Equal(DedupResult.Duplicate, dedup.Observe(Item(4, "hello")));
+        Assert.Equal([1L, 3L], dedup.RetainOnly(new long[] { 4 }).Order());
+        Assert.Equal([4L], dedup.RetainOnly(Array.Empty<long>()));
+    }
+
+    [Fact]
     public void Same_content_from_a_different_id_is_duplicate_for_ten_seconds()
     {
         var time = new FakeTimeProvider(Created);

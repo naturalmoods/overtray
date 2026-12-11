@@ -14,7 +14,7 @@
     <link rel="apple-touch-icon" href="/icons/icon-180.png">
     <link rel="preload" href="fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="fonts/GeistMono-Variable.woff2" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="style.css?v=6">
+    <link rel="stylesheet" href="style.css?v=7">
   </head>
   <body data-link="connecting">
     <section id="unpaired" class="screen-message" hidden>
@@ -114,6 +114,15 @@
       </section>
     </div>
 
+    <div id="detail-sheet" class="sheet" aria-hidden="true">
+      <div id="detail-scrim" class="sheet-scrim"></div>
+      <section class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="detail-title" tabindex="-1">
+        <span class="sheet-handle" aria-hidden="true"></span>
+        <h2 id="detail-title" class="sheet-title"></h2>
+        <ol id="detail-list" class="history-list"></ol>
+      </section>
+    </div>
+
     <section id="history" class="history" aria-label="History" aria-hidden="true" role="dialog" aria-modal="true">
       <div id="history-bar" class="history-bar">
         <h2 data-i18n="history">History</h2>
@@ -126,6 +135,6 @@
 
     <p id="announcer" class="sr-only" aria-live="polite" aria-atomic="true"></p>
 
-    <script src="app.js?v=5" defer></script>
+    <script src="app.js?v=6" defer></script>
   </body>
 </html>

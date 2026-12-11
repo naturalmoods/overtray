@@ -181,6 +181,8 @@ body[data-link='live'] .link-screen {
 /* Uppercase labels use the mono face. */
 .brand,
 .card-app,
+.card-count,
+.card-cleared,
 .card-time,
 .output-label,
 .dial-caption,
@@ -490,6 +492,50 @@ body[data-link='live'] .link-screen {
   color: var(--muted);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.card-icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  object-fit: contain;
+}
+
+.card-count {
+  flex: none;
+  min-width: 1.75em;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(198, 244, 50, 0.12);
+  color: var(--accent);
+  text-align: center;
+}
+
+/* Gone from the PC (closed, cleared or expired there): still readable, but out of the way. */
+.card.dismissed,
+.row-card.dismissed {
+  opacity: 0.5;
+}
+
+.card-cleared {
+  flex: none;
+  margin-inline-start: auto;
+  color: var(--faint);
+}
+
+.card-cleared + .card-time {
+  margin-inline-start: 0;
+}
+
+/* Feed cards open the full text of their app's notifications. */
+.latest [data-app] {
+  cursor: pointer;
+}
+
+.latest [data-app]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .card-time {
@@ -1413,4 +1459,10 @@ body[data-link='live'] .link-screen {
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
   }
+}
+
+/* The detail sheet's title already names the app. */
+#detail-list .card-icon,
+#detail-list .card-app {
+  display: none;
 }

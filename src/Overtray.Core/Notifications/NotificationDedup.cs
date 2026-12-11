@@ -56,13 +56,22 @@ public sealed class NotificationDedup
         return DedupResult.New;
     }
 
-    public void RetainOnly(IReadOnlyCollection<long> presentIds)
+    // Forgets the ids that are no longer in the notification center and returns them, except an id
+    // whose content is still there under another id (an app that removed and re-added its toast).
+    public IReadOnlyList<long> RetainOnly(IReadOnlyCollection<long> presentIds)
     {
         var present = presentIds as ISet<long> ?? presentIds.ToHashSet();
-        foreach (var id in _seen.Keys.Where(id => !present.Contains(id)).ToList())
+        var presentHashes = _seen.Where(pair => present.Contains(pair.Key)).Select(pair => pair.Value).ToHashSet();
+        var gone = new List<long>();
+        foreach (var (id, hash) in _seen.Where(pair => !present.Contains(pair.Key)).ToList())
+        {
             _seen.Remove(id);
+            if (!presentHashes.Contains(hash))
+                gone.Add(id);
+        }
 
         Prune(_time.GetUtcNow());
+        return gone;
     }
 
     private void Prune(DateTimeOffset now)

@@ -7,6 +7,7 @@ public static class PanelEventTypes
 {
     public const string Notification = "notification";
     public const string NotificationUpdate = "notification-update";
+    public const string NotificationDismissed = "notification-dismissed";
     public const string Audio = "audio";
     public const string Reset = "reset";
 }

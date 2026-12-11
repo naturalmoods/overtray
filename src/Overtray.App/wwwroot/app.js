@@ -23,6 +23,8 @@ const STRINGS = {
     announce: 'New notification:',
     muted: 'Muted',
     reconnect: 'Tap to reconnect',
+    count: '{n} notifications',
+    cleared: 'Cleared',
   },
 };
 
@@ -56,6 +58,10 @@ const outputOpen = document.getElementById('output-open');
 const outputName = document.getElementById('output-name');
 const outputSheet = document.getElementById('output-sheet');
 const outputList = document.getElementById('output-list');
+const detailSheet = document.getElementById('detail-sheet');
+const detailPanel = detailSheet.querySelector('.sheet-panel');
+const detailTitle = document.getElementById('detail-title');
+const detailList = document.getElementById('detail-list');
 const audioUnavailable = document.getElementById('audio-unavailable');
 const audioError = document.getElementById('audio-error');
 const announcer = document.getElementById('announcer');
@@ -131,16 +137,49 @@ function formatTime(value) {
     : { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
 
-function buildCard(notification, className) {
-  const card = document.createElement('article');
-  card.className = className;
-
+// Icon (when the PC has the app's logo), app name, how many notifications a group holds,
+// "Cleared" once they are gone from the PC, time.
+function buildHead(notification, group) {
   const head = document.createElement('div');
   head.className = 'card-head';
+  if (/^[0-9a-f]{16}$/.test(notification.iconId ?? '')) {
+    const icon = document.createElement('img');
+    icon.className = 'card-icon';
+    icon.src = `/api/icons/${notification.iconId}`;
+    icon.alt = '';
+    icon.addEventListener('error', () => icon.remove());
+    head.append(icon);
+  }
   const appName = document.createElement('span');
   appName.className = 'card-app';
   appName.textContent = notification.app ?? '';
-  head.append(appName, buildTime(notification.time));
+  head.append(appName);
+  if (group.count > 1) {
+    const count = document.createElement('span');
+    count.className = 'card-count';
+    count.textContent = String(group.count);
+    const spoken = document.createElement('span');
+    spoken.className = 'sr-only';
+    spoken.textContent = ` (${t('count').replace('{n}', String(group.count))})`;
+    count.append(spoken);
+    head.append(count);
+  }
+  if (group.dismissed) {
+    const cleared = document.createElement('span');
+    cleared.className = 'card-cleared';
+    cleared.textContent = t('cleared');
+    head.append(cleared);
+  }
+  head.append(buildTime(notification.time));
+  return head;
+}
+
+// group: how many notifications of this app the card stands for, and whether all are cleared.
+function buildCard(notification, className, group = { count: 1, dismissed: Boolean(notification.dismissed) }) {
+  const card = document.createElement('article');
+  card.className = className;
+  card.classList.toggle('dismissed', group.dismissed);
+  const head = buildHead(notification, group);
 
   const lines = document.createElement('div');
   lines.className = 'card-lines';
@@ -163,16 +202,12 @@ function buildTime(value) {
 }
 
 // Older notifications: app name and time, then one line of text under it.
-function buildRow(notification) {
+function buildRow(notification, group) {
   const row = document.createElement('article');
   row.className = 'row-card';
+  row.classList.toggle('dismissed', group.dismissed);
   const lines = Array.isArray(notification.lines) ? notification.lines.map(String) : [];
-  const head = document.createElement('div');
-  head.className = 'card-head';
-  const app = document.createElement('span');
-  app.className = 'card-app';
-  app.textContent = notification.app ?? '';
-  head.append(app, buildTime(notification.time));
+  const head = buildHead(notification, group);
   const text = document.createElement('p');
   text.className = 'row-text';
   const title = document.createElement('span');
@@ -201,12 +236,31 @@ function vibrate() {
   }
 }
 
+// The notifications of one app together; groups in the order of their newest notification.
+function groupByApp(list) {
+  const groups = new Map();
+  for (const item of list) {
+    const app = item.app ?? '';
+    if (!groups.has(app)) groups.set(app, []);
+    groups.get(app).push(item);
+  }
+  return [...groups.values()];
+}
+
 function renderLatest(animate) {
   const notification = notifications[0];
+  const groups = groupByApp(notifications);
   latest.hidden = !notification;
-  latest.replaceChildren(...notifications.slice(0, VISIBLE).map((item, index) => {
+  latest.replaceChildren(...groups.slice(0, VISIBLE).map((items, index) => {
     const entry = document.createElement('li');
-    entry.append(index === 0 ? buildCard(item, 'card feed-card newest') : buildRow(item));
+    const group = { count: items.length, dismissed: items.every((item) => item.dismissed) };
+    const element = index === 0 ? buildCard(items[0], 'card feed-card newest', group) : buildRow(items[0], group);
+    // A tap opens the full text of every notification of this app.
+    element.dataset.app = items[0].app ?? '';
+    element.tabIndex = 0;
+    element.setAttribute('role', 'button');
+    element.setAttribute('aria-haspopup', 'dialog');
+    entry.append(element);
     return entry;
   }));
   if (notification && animate) {
@@ -217,8 +271,9 @@ function renderLatest(animate) {
   empty.hidden = Boolean(notification);
   fitLatest();
   revealParts([...latest.children]);
-  // History only adds something once there are more notifications than the stage shows.
-  historyOpen.hidden = notifications.length <= VISIBLE;
+  // History only adds something when a notification does not have a card of its own on the stage.
+  historyOpen.hidden = notifications.length <= Math.min(groups.length, VISIBLE);
+  if (detailSheet.classList.contains('open')) renderDetail();
 }
 
 // Older rows that do not fit completely are hidden rather than cut in half.
@@ -230,6 +285,36 @@ function fitLatest() {
   for (const row of rows.slice(1)) {
     if (row.getBoundingClientRect().bottom > limit) row.hidden = true;
   }
+}
+
+let detailApp = '';
+let detailOpener = null;
+
+function renderDetail() {
+  const items = notifications.filter((item) => (item.app ?? '') === detailApp);
+  if (!items.length) {
+    closeDetail(false);
+    return;
+  }
+  detailTitle.textContent = detailApp;
+  detailList.replaceChildren(...items.map((item) => {
+    const entry = document.createElement('li');
+    entry.append(buildCard(item, 'card history-card'));
+    return entry;
+  }));
+}
+
+function openDetail(card) {
+  detailApp = card.dataset.app;
+  detailOpener = card;
+  renderDetail();
+  detailList.scrollTop = 0;
+  openSheet(detailSheet, detailPanel);
+}
+
+function closeDetail(refocus = true) {
+  // The card that opened the sheet is gone when the feed was redrawn meanwhile.
+  return closeSheet(detailSheet, refocus && detailOpener?.isConnected ? detailOpener : null);
 }
 
 function renderHistory() {
@@ -437,6 +522,7 @@ function setLive(value) {
     revealApp(playJoin());
   } else if (!value && wasLive) {
     closeOutputSheet(false);
+    closeDetail(false);
     closeHistory(false);
     linkScreen.getAnimations().forEach((animation) => animation.cancel());
     linkScreen.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, easing: 'ease-out' });
@@ -594,21 +680,29 @@ function dragDial(angle, distance) {
   setVolumeLevel(dragLevel);
 }
 
+function openSheet(sheet, focusTarget) {
+  app.inert = true;
+  sheet.classList.add('open');
+  sheet.setAttribute('aria-hidden', 'false');
+  focusTarget?.focus({ preventScroll: true });
+}
+
+function closeSheet(sheet, focusTarget) {
+  if (!sheet.classList.contains('open')) return false;
+  app.inert = false;
+  sheet.classList.remove('open');
+  sheet.setAttribute('aria-hidden', 'true');
+  focusTarget?.focus({ preventScroll: true });
+  return true;
+}
+
 function openOutputSheet() {
   if (!audio.available || outputOpen.disabled) return;
-  app.inert = true;
-  outputSheet.classList.add('open');
-  outputSheet.setAttribute('aria-hidden', 'false');
-  (outputList.querySelector('.output-option.current') ?? outputList.querySelector('.output-option'))?.focus({ preventScroll: true });
+  openSheet(outputSheet, outputList.querySelector('.output-option.current') ?? outputList.querySelector('.output-option'));
 }
 
 function closeOutputSheet(refocus = true) {
-  if (!outputSheet.classList.contains('open')) return false;
-  app.inert = false;
-  outputSheet.classList.remove('open');
-  outputSheet.setAttribute('aria-hidden', 'true');
-  if (refocus) outputOpen.focus({ preventScroll: true });
-  return true;
+  return closeSheet(outputSheet, refocus ? outputOpen : null);
 }
 
 function showAudioError(key = 'audioError') {
@@ -694,6 +788,14 @@ function applyNotification(notification) {
   renderHistory();
 }
 
+function applyDismissed(id) {
+  const notification = notifications.find((item) => String(item.id) === String(id));
+  if (!notification || notification.dismissed) return;
+  notification.dismissed = true;
+  renderLatest(false);
+  renderHistory();
+}
+
 function applyUpdate(notification) {
   const index = notifications.findIndex((item) => String(item.id) === String(notification.id));
   if (index === -1) return;
@@ -710,6 +812,8 @@ function showUnpaired() {
     source.close();
     source = null;
   }
+  closeOutputSheet(false);
+  closeDetail(false);
   closeHistory(false);
   app.hidden = true;
   linkScreen.hidden = true;
@@ -796,6 +900,10 @@ function connectEvents() {
   stream.addEventListener('notification', (event) => {
     const notification = parseJson(event.data);
     if (notification) applyNotification(notification);
+  });
+  stream.addEventListener('notification-dismissed', (event) => {
+    const value = parseJson(event.data);
+    if (value) applyDismissed(value.id);
   });
   stream.addEventListener('notification-update', (event) => {
     const notification = parseJson(event.data);
@@ -903,7 +1011,22 @@ function init() {
   historyOpen.addEventListener('click', openHistory);
   historyClose.addEventListener('click', () => closeHistory());
   document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && !closeOutputSheet()) closeHistory();
+    if (event.key === 'Escape' && !closeOutputSheet() && !closeDetail()) closeHistory();
+  });
+
+  latest.addEventListener('click', (event) => {
+    const card = event.target.closest('[data-app]');
+    if (card) openDetail(card);
+  });
+  latest.addEventListener('keydown', (event) => {
+    const card = event.target.closest('[data-app]');
+    if (!card || (event.key !== 'Enter' && event.key !== ' ')) return;
+    event.preventDefault();
+    openDetail(card);
+  });
+  document.getElementById('detail-scrim').addEventListener('click', () => closeDetail());
+  trackSwipe(detailPanel, (delta) => {
+    if (delta > 60 && detailList.scrollTop <= 0) closeDetail();
   });
 
   trackSwipe(document.getElementById('stage'), (delta) => {

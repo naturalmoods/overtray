@@ -2,7 +2,7 @@
 // Dev-only fake of the Overtray web API. Serves src/Overtray.App/wwwroot.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -214,11 +214,31 @@ async function route(req, res) {
       // minutesAgo backdates the notification, for screenshots with realistic times.
       time: new Date(Date.now() - (Number(body.minutesAgo) || 0) * 60_000).toISOString(),
       lines: Array.isArray(body.lines) ? body.lines.map(String) : SAMPLES[sample % SAMPLES.length].lines,
+      dismissed: false,
     };
+    // Like the app: an id derived from the app name. noIcon leaves it out, to see the page without one.
+    notification.iconId = body.noIcon ? null : createHash('sha256').update(notification.app).digest('hex').slice(0, 16);
     sample += 1;
     notifications = [notification, ...notifications].slice(0, 5);
     publish('notification', notification);
     return sendJson(res, 202, notification);
+  }
+
+  // Closed on the PC: the newest notification that is still there, or ?id=.
+  if (req.method === 'POST' && path === '/dev/dismiss') {
+    const id = Number(url.searchParams.get('id'));
+    const notification = notifications.find((item) => (id ? item.id === id : !item.dismissed));
+    if (!notification || notification.dismissed) return send(res, 404, 'nothing to dismiss');
+    notification.dismissed = true;
+    publish('notification-dismissed', { id: notification.id });
+    return sendJson(res, 200, { id: notification.id });
+  }
+
+  // Every app gets the Overtray icon; the page only needs some logo to show.
+  if (req.method === 'GET' && path.startsWith('/api/icons/')) {
+    const known = notifications.some((item) => item.iconId && path === `/api/icons/${item.iconId}`);
+    if (!known) return send(res, 404, 'unknown icon');
+    return send(res, 200, await readFile(join(ROOT, 'icons/icon-192.png')), 'image/png');
   }
 
   if (req.method === 'POST' && path === '/dev/reset') {

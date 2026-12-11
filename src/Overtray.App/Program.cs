@@ -45,10 +45,11 @@ internal static class Program
         var sessions = new SessionStore(new DpapiSessionFile(
             Path.Combine(AppPaths.LocalState, "sessions.bin"),
             logs.CreateLogger<DpapiSessionFile>()));
-        using var watcher = new NotificationWatcher(queue, logs.CreateLogger<NotificationWatcher>());
+        var icons = new AppIcons();
+        using var watcher = new NotificationWatcher(queue, icons, logs.CreateLogger<NotificationWatcher>());
         using var audio = new AudioOutputService(queue, logs.CreateLogger<AudioOutputService>());
         using var connections = new SseConnections(sessions);
-        WebHost host = new(queue, codes, sessions, audio, connections, logs);
+        WebHost host = new(queue, codes, sessions, audio, connections, icons, logs);
 
         // Audio enumeration can be slow; the window and the phone page must not wait for it.
         _ = Task.Run(() =>
