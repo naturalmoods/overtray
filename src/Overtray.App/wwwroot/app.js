@@ -1096,7 +1096,9 @@ function connectEvents() {
   });
   stream.addEventListener('notification', (event) => {
     const notification = parseJson(event.data);
-    if (notification) applyNotification(notification);
+    if (!notification) return;
+    applyNotification(notification);
+    lightUp();
   });
   stream.addEventListener('notification-dismissed', (event) => {
     const value = parseJson(event.data);
@@ -1133,6 +1135,30 @@ function trackSwipe(element, onSwipe) {
     onSwipe(delta);
   });
   window.addEventListener('pointercancel', () => { startY = null; });
+}
+
+// Evenings the page dims itself after a quiet minute; a tap or a new notification lights it again.
+// A web page cannot lower the phone's backlight, so this is a near-black layer over everything.
+const NIGHT_FROM_HOUR = 21;
+const NIGHT_TO_HOUR = 7;
+const NIGHT_IDLE_MS = 60_000;
+let lastActivity = Date.now();
+
+const isNight = (hour) => hour >= NIGHT_FROM_HOUR || hour < NIGHT_TO_HOUR;
+
+function lightUp() {
+  lastActivity = Date.now();
+  document.body.classList.remove('dimmed');
+}
+
+function setupNightShade() {
+  // The tap lands on the shade itself, so it only lights the page and opens nothing beneath.
+  document.addEventListener('pointerdown', lightUp, { capture: true });
+  setInterval(() => {
+    if (isNight(new Date().getHours()) && Date.now() - lastActivity >= NIGHT_IDLE_MS) {
+      document.body.classList.add('dimmed');
+    }
+  }, 5000);
 }
 
 let wakeLock = null;
@@ -1245,6 +1271,7 @@ function init() {
     syncMeter();
   });
   keepAwake();
+  setupNightShade();
 
   // Relative times go stale; refresh them quietly, without animation.
   setInterval(() => {

@@ -13,6 +13,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Between 21:00 and 07:00 the phone page fades to near black after a minute without a
+  touch; a tap or a new notification lights it again.
 - `AGENTS.md` (and `CLAUDE.md` pointing to it): notes for coding agents, with English as
   the project language for code, docs, commits and pull requests.
 

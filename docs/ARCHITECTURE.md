@@ -129,6 +129,7 @@
 - Audio output: a rotary volume dial (drag around the ring, or arrow keys; ARIA slider) and a round mute button for the default device (`POST /api/audio/volume`), and an output button that opens a bottom sheet listing the devices (`POST /api/audio/default`). The displayed state follows the confirming `audio` event; the controls stay hidden until the first state arrives.
 - Installable as a web app (`manifest.json`, `display: fullscreen`): "Add to Home screen" / "Install app" from the browser menu.
 - Keep awake: `navigator.wakeLock.request('screen')`, re-requested on `visibilitychange`. Fallback: Android developer option "Stay awake while charging".
+- Night shade: between 21:00 and 07:00 (phone time) the page fades to near black after a minute without a touch; a tap or a new notification lights it again. A page cannot set the backlight, so the phone's own brightness setting still matters.
 - UI language: English only. Strings in one small dictionary in `app.js`.
 
 ## 5. API

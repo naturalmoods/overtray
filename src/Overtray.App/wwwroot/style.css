@@ -1197,6 +1197,23 @@ body[data-link='live'] .link-screen {
 }
 
 /* While the menu is open the page behind it fades and blurs: it is not the place to act. */
+/* Evening dim (app.js): near-black over everything; the tap that lands on it only lights the page. */
+.night-shade {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: #000;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 300ms ease-out, visibility 0s linear 300ms;
+}
+
+body.dimmed .night-shade {
+  opacity: 0.92;
+  visibility: visible;
+  transition: opacity 3s ease-in;
+}
+
 .pc-scrim {
   position: fixed;
   inset: 0;
