@@ -1029,15 +1029,30 @@ body[data-link='live'] .link-screen {
   cursor: default;
 }
 
-.audio-row {
-  display: flex;
-  gap: var(--space-3);
-  width: 100%;
-  max-width: 26rem;
+.dial-wrap {
+  position: relative;
 }
 
-.output-button,
-.mute,
+/* The readout in the middle of the dial is the mute button: a round, invisible target over it. */
+.dial-mute {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 38%;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  transform: translate(-50%, -50%);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.dial-mute:disabled {
+  cursor: default;
+}
+
 .ghost {
   border: 1px solid var(--border);
   background: var(--surface);
@@ -1045,98 +1060,45 @@ body[data-link='live'] .link-screen {
   transition: background-color 150ms, border-color 150ms, color 150ms, box-shadow 150ms;
 }
 
-.output-button {
-  flex: 1;
-  min-width: 0;
+/* One brightness for all monitors, where the output and mute buttons used to be. */
+.brightness-row {
   display: flex;
   align-items: center;
   gap: var(--space-3);
+  width: 100%;
+  max-width: 26rem;
   min-height: var(--control-height);
   padding: 0 var(--space-4);
+  border: 1px solid var(--border);
   border-radius: var(--radius-control);
-  text-align: start;
+  background: var(--surface);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
-}
-
-.output-button > svg:first-child {
-  flex: none;
-  width: 22px;
-  height: 22px;
   color: var(--accent);
 }
 
-.output-text {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-.output-name {
-  overflow: hidden;
-  font-size: 0.8125rem;
-  font-weight: 400;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.output-button.pending .output-name {
-  animation: pulse 1s ease-in-out infinite alternate;
-}
-
-.output-chevron {
-  flex: none;
-  width: 18px;
-  height: 18px;
-  color: var(--muted);
-}
-
-.mute {
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--control-height);
-  height: var(--control-height);
-  padding: 0;
-  border-radius: var(--radius-control);
-  color: var(--text);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
-}
-
-.mute svg {
-  width: 20px;
-  height: 20px;
-}
-
-/* Muted: the crossed speaker, in red. */
-.mute.muted {
-  color: var(--bad);
-}
-
-.mute .icon-muted,
-.mute.muted .icon-sound {
+.brightness-row[hidden] {
   display: none;
 }
 
-.mute.muted .icon-muted {
-  display: block;
+.brightness-row svg {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
 }
 
-.mute.muted {
-  border-color: rgba(229, 98, 78, 0.5);
-  background: rgba(229, 98, 78, 0.1);
-  color: var(--bad);
+.brightness-row input {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  margin: 0;
+  accent-color: var(--accent);
 }
 
-.mute:disabled,
-.output-button:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-
-.output-button:focus-visible,
-.mute:focus-visible,
+.dial-mute:focus-visible,
 .icon-button:focus-visible,
 .ghost:focus-visible,
 .output-option:focus-visible {
@@ -1196,6 +1158,23 @@ body[data-link='live'] .link-screen {
   filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.45));
 }
 
+/* Evening dim (app.js): near-black over everything; the tap that lands on it only lights the page. */
+.night-shade {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: #000;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 300ms ease-out, visibility 0s linear 300ms;
+}
+
+body.dimmed .night-shade {
+  opacity: 0.92;
+  visibility: visible;
+  transition: opacity 3s ease-in;
+}
+
 /* While the menu is open the page behind it fades and blurs: it is not the place to act. */
 .pc-scrim {
   position: fixed;
@@ -1222,22 +1201,30 @@ body.pc-open .pc-scrim {
 
 /* Each satellite: where it lands on an arc below the circle, and a stagger so they peel off one
    after another. */
+/* Four circles on an arc 76px from the centre, 45 degrees apart: 58px between neighbours keeps
+   them apart at rest under the goo blur. */
 .pc-menu [data-slot='1'] {
-  --x: -50px;
+  --x: -70px;
   --y: 29px;
-  --delay: 70ms;
+  --delay: 90ms;
 }
 
 .pc-menu [data-slot='2'] {
-  --x: 0px;
-  --y: 58px;
+  --x: -29px;
+  --y: 70px;
   --delay: 0ms;
 }
 
+.pc-menu [data-slot='4'] {
+  --x: 29px;
+  --y: 70px;
+  --delay: 40ms;
+}
+
 .pc-menu [data-slot='3'] {
-  --x: 50px;
+  --x: 70px;
   --y: 29px;
-  --delay: 140ms;
+  --delay: 130ms;
 }
 
 .pc-blob:not(.pc-tail)[data-slot],

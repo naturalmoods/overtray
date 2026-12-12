@@ -50,6 +50,7 @@ let defaultId = devices[0].id;
 let volume = 0.64;
 let muted = false;
 let fakePlaying = true;
+let fakeBrightness = 70;
 let fakeDesktop = false;
 let fakeScreenOffUntil = 0;
 let buffer = [];
@@ -249,7 +250,14 @@ async function route(req, res) {
   }
 
   // Show desktop on the PC: nothing to do here, the page only needs the answer.
-  if (req.method === 'GET' && path === '/api/pc/state') return sendJson(res, 200, { playing: fakePlaying, desktopShown: fakeDesktop, screenOn: Date.now() > fakeScreenOffUntil });
+  if (req.method === 'GET' && path === '/api/pc/state') return sendJson(res, 200, { playing: fakePlaying, desktopShown: fakeDesktop, screenOn: Date.now() > fakeScreenOffUntil, brightness: fakeBrightness });
+  if (req.method === 'POST' && path === '/api/pc/brightness') {
+    const body = await readJson(req);
+    if (!Number.isInteger(body.value) || body.value < 0 || body.value > 100) return send(res, 400);
+    fakeBrightness = body.value;
+    console.log('brightness', fakeBrightness);
+    return send(res, 204);
+  }
   if (req.method === 'POST' && ['/api/pc/desktop', '/api/pc/screen-off', '/api/pc/play-pause'].includes(path)) {
     console.log('pc action', path.slice('/api/pc/'.length));
     if (path === '/api/pc/play-pause') fakePlaying = !fakePlaying;

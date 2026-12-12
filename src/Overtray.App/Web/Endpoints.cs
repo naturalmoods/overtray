@@ -30,9 +30,16 @@ internal static class Endpoints
         app.MapPost("/api/audio/volume", SetVolumeAsync);
         app.MapGet("/api/icons/{id}", GetIcon);
         app.MapGet("/api/meter", MeterAsync);
+        app.MapPost("/api/pc/brightness", SetBrightnessAsync);
         app.MapPost("/api/pc/{action}", PcAction);
         app.MapGet("/api/pc/state", async (ILogger<WebHost> log) => Results.Json(
-            new { playing = await DesktopActions.IsPlayingAsync(log), desktopShown = DesktopActions.IsDesktopShown(), screenOn = DisplayPower.IsOn },
+            new
+            {
+                playing = await DesktopActions.IsPlayingAsync(log),
+                desktopShown = DesktopActions.IsDesktopShown(),
+                screenOn = DisplayPower.IsOn,
+                brightness = MonitorBrightness.Read(),
+            },
             OvertrayJson.Options));
         app.MapGet("/api/system", (SystemStats stats) => Results.Json(stats.Read(), OvertrayJson.Options));
         app.MapGet("/healthz", () => Results.Ok());
@@ -201,6 +208,22 @@ internal static class Endpoints
         return run(log) ? Results.NoContent() : Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
     }
 
+    // One brightness, 0..100, for every monitor that takes it over DDC/CI.
+    private static async Task<IResult> SetBrightnessAsync(HttpContext context, ILogger<WebHost> log)
+    {
+        // Same CSRF guard as the audio endpoints: JSON only.
+        if (!context.Request.HasJsonContentType())
+            return Results.StatusCode(StatusCodes.Status415UnsupportedMediaType);
+
+        BrightnessRequest? request = await ReadJsonAsync<BrightnessRequest>(context);
+        if (request?.Value is not { } value || value is < 0 or > 100)
+            return Results.BadRequest();
+
+        return MonitorBrightness.Set(value, log)
+            ? Results.NoContent()
+            : Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+    }
+
     // The output's peak level as 0..100, about 20 times a second while it changes. A stream of its
     // own, not events: it would push every notification out of the replay buffer in seconds.
     private static async Task MeterAsync(HttpContext context, AudioOutputService audio, SseConnections connections)
@@ -281,3 +304,5 @@ internal sealed record PairRequest(string? Code);
 internal sealed record AudioRequest(string? DeviceId);
 
 internal sealed record VolumeRequest(float? Volume, bool? Muted);
+
+internal sealed record BrightnessRequest(int? Value);

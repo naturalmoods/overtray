@@ -9,10 +9,16 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The audio output list opens from a fourth circle in the PC menu, and a tap on the middle
+  of the volume dial mutes; the output and mute buttons under the dial are gone.
 - The page behind the open PC menu dims and blurs; the plus circle has no ring.
 
 ### Added
 
+- A brightness slider under the volume dial sets all monitors at once, over DDC/CI;
+  monitors that do not take it are skipped, and the slider hides when none does.
+- Between 21:00 and 07:00 the phone page fades to near black after a minute without a
+  touch; a tap or a new notification lights it again.
 - `AGENTS.md` (and `CLAUDE.md` pointing to it): notes for coding agents, with English as
   the project language for code, docs, commits and pull requests.
 

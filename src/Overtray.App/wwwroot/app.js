@@ -33,6 +33,7 @@ const STRINGS = {
     play: 'Play',
     pause: 'Pause',
     screenOff: 'Turn the screen off',
+    brightness: 'Monitor brightness',
     screenIsOff: 'The screen is off',
   },
 };
@@ -494,8 +495,7 @@ function revealApp(shrinkAt) {
     ...latest.children,
     document.getElementById('empty'),
     dial,
-    outputOpen,
-    muteButton,
+    brightnessRow,
     audioUnavailable,
   ]);
 }
@@ -594,6 +594,7 @@ function renderAudio() {
   syncMeter();
   audioUnavailable.hidden = audio.available;
   audioControls.hidden = !audio.available;
+  outputOpen.disabled = !audio.available;
   if (!audio.available) {
     audioSignature = '';
     outputList.replaceChildren();
@@ -814,7 +815,8 @@ function openOutputSheet() {
 }
 
 function closeOutputSheet(refocus = true) {
-  return closeSheet(outputSheet, refocus ? outputOpen : null);
+  // The circle that opened it has folded away; focus goes back to the menu's own button.
+  return closeSheet(outputSheet, refocus ? pcToggle : null);
 }
 
 function showAudioError(key = 'audioError') {
@@ -828,6 +830,10 @@ function showAudioError(key = 'audioError') {
 const pcMenu = document.getElementById('pc-menu');
 const pcToggle = document.getElementById('pc-toggle');
 const pcSatellites = [...pcMenu.querySelectorAll('.pc-sat')];
+const pcBrightness = document.getElementById('pc-brightness');
+const brightnessRow = document.getElementById('brightness-row');
+let brightnessQueued = null;
+let brightnessSending = false;
 const pcDesktop = pcMenu.querySelector('[data-action="desktop"]');
 const pcPlayPause = pcMenu.querySelector('[data-action="play-pause"]');
 const pcScreenOff = pcMenu.querySelector('[data-action="screen-off"]');
@@ -858,6 +864,8 @@ async function readPcState() {
     showOn(pcPlayPause, Boolean(state.playing));
     showOn(pcDesktop, Boolean(state.desktopShown));
     showScreenOn(state.screenOn !== false);
+    brightnessRow.hidden = typeof state.brightness !== 'number';
+    if (!brightnessRow.hidden && !brightnessSending) pcBrightness.value = String(state.brightness);
   } catch {
     // Offline: the circles keep the last known state.
   }
@@ -871,6 +879,22 @@ function setPcMenu(open) {
   if (open) readPcState();
 }
 
+// DDC/CI takes a while per monitor: only the latest value waits while one is on its way.
+async function sendBrightness() {
+  if (brightnessSending) return;
+  brightnessSending = true;
+  while (brightnessQueued !== null) {
+    const value = brightnessQueued;
+    brightnessQueued = null;
+    try {
+      await postJson('/api/pc/brightness', { value });
+    } catch {
+      // Offline or the monitors did not answer: the next move tries again.
+    }
+  }
+  brightnessSending = false;
+}
+
 function closePcMenu(refocus = true) {
   if (!pcMenu.classList.contains('open')) return false;
   setPcMenu(false);
@@ -879,6 +903,10 @@ function closePcMenu(refocus = true) {
 }
 
 function setupPcMenu() {
+  pcBrightness.addEventListener('input', () => {
+    brightnessQueued = Number(pcBrightness.value);
+    sendBrightness();
+  });
   pcToggle.addEventListener('click', () => setPcMenu(!pcMenu.classList.contains('open')));
   // A tap anywhere else folds the circles back in.
   document.addEventListener('pointerdown', (event) => {
@@ -890,7 +918,13 @@ function setupPcMenu() {
     }, { capture: true, once: true });
   });
 
+  outputOpen.addEventListener('click', () => {
+    closePcMenu(false);
+    openOutputSheet();
+  });
+
   for (const button of pcSatellites) {
+    if (!button.dataset.action) continue;
     button.addEventListener('click', () => {
       postJson(`/api/pc/${button.dataset.action}`, {}).then(() => {
         vibrate();
@@ -1096,7 +1130,9 @@ function connectEvents() {
   });
   stream.addEventListener('notification', (event) => {
     const notification = parseJson(event.data);
-    if (notification) applyNotification(notification);
+    if (!notification) return;
+    applyNotification(notification);
+    lightUp();
   });
   stream.addEventListener('notification-dismissed', (event) => {
     const value = parseJson(event.data);
@@ -1133,6 +1169,30 @@ function trackSwipe(element, onSwipe) {
     onSwipe(delta);
   });
   window.addEventListener('pointercancel', () => { startY = null; });
+}
+
+// Evenings the page dims itself after a quiet minute; a tap or a new notification lights it again.
+// A web page cannot lower the phone's backlight, so this is a near-black layer over everything.
+const NIGHT_FROM_HOUR = 21;
+const NIGHT_TO_HOUR = 7;
+const NIGHT_IDLE_MS = 60_000;
+let lastActivity = Date.now();
+
+const isNight = (hour) => hour >= NIGHT_FROM_HOUR || hour < NIGHT_TO_HOUR;
+
+function lightUp() {
+  lastActivity = Date.now();
+  document.body.classList.remove('dimmed');
+}
+
+function setupNightShade() {
+  // The tap lands on the shade itself, so it only lights the page and opens nothing beneath.
+  document.addEventListener('pointerdown', lightUp, { capture: true });
+  setInterval(() => {
+    if (isNight(new Date().getHours()) && Date.now() - lastActivity >= NIGHT_IDLE_MS) {
+      document.body.classList.add('dimmed');
+    }
+  }, 5000);
 }
 
 let wakeLock = null;
@@ -1193,7 +1253,6 @@ function init() {
     event.preventDefault();
   });
 
-  outputOpen.addEventListener('click', openOutputSheet);
   document.getElementById('output-scrim').addEventListener('click', () => closeOutputSheet());
   outputList.addEventListener('click', (event) => {
     const option = event.target.closest('.output-option');
@@ -1240,11 +1299,16 @@ function init() {
   });
 
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') keepAwake();
+    if (document.visibilityState === 'visible') {
+      keepAwake();
+      readPcState();
+    }
     pollLoad();
     syncMeter();
   });
   keepAwake();
+  setupNightShade();
+  readPcState();
 
   // Relative times go stale; refresh them quietly, without animation.
   setInterval(() => {

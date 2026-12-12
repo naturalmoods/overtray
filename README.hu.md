@@ -7,10 +7,10 @@ hangkimenet és néhány PC-vezérlő a telefon böngészőjében.
 
 Az Overtray a Windows tálcán fut. Minden értesítés, ami megjelenik a Windows értesítési
 központjában, nagy kártyaként jelenik meg egy töltőn tartott Android telefon böngészőjében.
-Ugyanezen az oldalon állítható a PC hangereje, és váltható a hangkimenet hangszóró,
-fejhallgató és HDMI között. A felső sáv menüjéből megjeleníthető az asztal, elindítható
-vagy megállítható a lejátszás, és kikapcsolható a képernyő. Nincs Android-alkalmazás,
-nincs fiók, nincs felhő: a telefon a saját Tailscale-hálózatodon keresztül beszél a PC-vel.
+Ugyanezen az oldalon állítható a PC hangereje és a monitorok fényereje. A felső sáv
+menüjéből váltható a hangkimenet hangszóró, fejhallgató és HDMI között, megjeleníthető az
+asztal, elindítható vagy megállítható a lejátszás, és kikapcsolható a képernyő. Nincs
+Android-alkalmazás, nincs fiók, nincs felhő: a telefon a saját Tailscale-hálózatodon keresztül beszél a PC-vel.
 
 A program felülete (a telefonos oldal és a tálcamenü) angol nyelvű.
 
