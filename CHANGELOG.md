@@ -7,6 +7,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-12
+
+Monitor brightness from the phone, a calmer phone at night, and a simpler audio area.
+
 ### Changed
 
 - The audio output list opens from a fourth circle in the PC menu, and a tap on the middle
