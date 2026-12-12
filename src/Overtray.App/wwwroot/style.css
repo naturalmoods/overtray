@@ -1196,7 +1196,6 @@ body[data-link='live'] .link-screen {
   filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.45));
 }
 
-/* While the menu is open the page behind it fades and blurs: it is not the place to act. */
 /* Evening dim (app.js): near-black over everything; the tap that lands on it only lights the page. */
 .night-shade {
   position: fixed;
@@ -1214,6 +1213,7 @@ body.dimmed .night-shade {
   transition: opacity 3s ease-in;
 }
 
+/* While the menu is open the page behind it fades and blurs: it is not the place to act. */
 .pc-scrim {
   position: fixed;
   inset: 0;
@@ -1334,6 +1334,49 @@ body.pc-open .pc-scrim {
     opacity 200ms ease-out var(--delay);
 }
 
+/* Under the circles once they are out: one brightness for all monitors. */
+.pc-brightness {
+  position: absolute;
+  left: 50%;
+  top: 104px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 232px;
+  padding: 8px 16px 8px 12px;
+  border-radius: 999px;
+  background: #2e261e;
+  box-shadow: 0 6px 12px rgba(0, 0, 0, 0.45);
+  color: var(--accent);
+  opacity: 0;
+  transform: translate(-50%, -8px);
+  transition: opacity 200ms ease-out, transform 200ms ease-out;
+}
+
+.pc-brightness[hidden] {
+  display: none;
+}
+
+.pc-menu.open .pc-brightness {
+  opacity: 1;
+  transform: translate(-50%, 0);
+  transition: opacity 250ms ease-out 250ms, transform 300ms ease-out 250ms;
+}
+
+.pc-brightness svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+.pc-brightness input {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
 /* The icons show once their circle has left the small one. */
 .pc-menu.open .pc-sat {
   opacity: 1;
@@ -1349,7 +1392,8 @@ body.pc-open .pc-scrim {
 }
 
 /* A drawn icon of our own, in the weight of the Phosphor ones beside it. */
-.pc-sat svg.pc-stroke {
+.pc-sat svg.pc-stroke,
+.pc-brightness svg {
   fill: none;
   stroke: currentColor;
   stroke-width: 1.8;

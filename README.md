@@ -9,7 +9,7 @@ Overtray runs in the Windows tray. Every notification that reaches the Windows
 notification center appears as a large card in the browser of an Android phone you keep
 on a charger. The same page sets the PC's volume and switches its audio output between
 speakers, headphones and HDMI, and a menu in the top bar shows the desktop, plays or
-pauses the media and turns the screens off. No Android app, no account, no cloud: the
+pauses the media, sets the monitors' brightness and turns the screens off. No Android app, no account, no cloud: the
 phone talks to the PC over your own Tailscale network.
 
 <p>

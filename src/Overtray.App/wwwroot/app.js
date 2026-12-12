@@ -33,6 +33,7 @@ const STRINGS = {
     play: 'Play',
     pause: 'Pause',
     screenOff: 'Turn the screen off',
+    brightness: 'Monitor brightness',
     screenIsOff: 'The screen is off',
   },
 };
@@ -828,6 +829,10 @@ function showAudioError(key = 'audioError') {
 const pcMenu = document.getElementById('pc-menu');
 const pcToggle = document.getElementById('pc-toggle');
 const pcSatellites = [...pcMenu.querySelectorAll('.pc-sat')];
+const pcBrightness = document.getElementById('pc-brightness');
+const pcBrightnessRow = pcBrightness.parentElement;
+let brightnessQueued = null;
+let brightnessSending = false;
 const pcDesktop = pcMenu.querySelector('[data-action="desktop"]');
 const pcPlayPause = pcMenu.querySelector('[data-action="play-pause"]');
 const pcScreenOff = pcMenu.querySelector('[data-action="screen-off"]');
@@ -858,6 +863,8 @@ async function readPcState() {
     showOn(pcPlayPause, Boolean(state.playing));
     showOn(pcDesktop, Boolean(state.desktopShown));
     showScreenOn(state.screenOn !== false);
+    pcBrightnessRow.hidden = typeof state.brightness !== 'number';
+    if (!pcBrightnessRow.hidden && !brightnessSending) pcBrightness.value = String(state.brightness);
   } catch {
     // Offline: the circles keep the last known state.
   }
@@ -868,7 +875,24 @@ function setPcMenu(open) {
   document.body.classList.toggle('pc-open', open);
   pcToggle.setAttribute('aria-expanded', String(open));
   for (const button of pcSatellites) button.inert = !open;
+  pcBrightnessRow.inert = !open;
   if (open) readPcState();
+}
+
+// DDC/CI takes a while per monitor: only the latest value waits while one is on its way.
+async function sendBrightness() {
+  if (brightnessSending) return;
+  brightnessSending = true;
+  while (brightnessQueued !== null) {
+    const value = brightnessQueued;
+    brightnessQueued = null;
+    try {
+      await postJson('/api/pc/brightness', { value });
+    } catch {
+      // Offline or the monitors did not answer: the next move tries again.
+    }
+  }
+  brightnessSending = false;
 }
 
 function closePcMenu(refocus = true) {
@@ -879,6 +903,10 @@ function closePcMenu(refocus = true) {
 }
 
 function setupPcMenu() {
+  pcBrightness.addEventListener('input', () => {
+    brightnessQueued = Number(pcBrightness.value);
+    sendBrightness();
+  });
   pcToggle.addEventListener('click', () => setPcMenu(!pcMenu.classList.contains('open')));
   // A tap anywhere else folds the circles back in.
   document.addEventListener('pointerdown', (event) => {
