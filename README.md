@@ -7,10 +7,10 @@ and a few PC controls, in the phone's browser.
 
 Overtray runs in the Windows tray. Every notification that reaches the Windows
 notification center appears as a large card in the browser of an Android phone you keep
-on a charger. The same page sets the PC's volume and switches its audio output between
-speakers, headphones and HDMI, and a menu in the top bar shows the desktop, plays or
-pauses the media, sets the monitors' brightness and turns the screens off. No Android app, no account, no cloud: the
-phone talks to the PC over your own Tailscale network.
+on a charger. The same page sets the PC's volume and the monitors' brightness, and a menu
+in the top bar switches the audio output between speakers, headphones and HDMI, shows the
+desktop, plays or pauses the media and turns the screens off. No Android app, no account,
+no cloud: the phone talks to the PC over your own Tailscale network.
 
 <p>
   <img src="docs/videos/connect-animation.gif" width="260" alt="The phone page loses the PC, connects again and opens onto the notifications and the volume dial">

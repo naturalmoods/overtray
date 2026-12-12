@@ -25,7 +25,7 @@ these six-digit hex values, because `app.js` parses them.
 
 ## Icons: Phosphor Regular
 
-- All icons except the connection link: history, output chevron, audio output, mute, muted.
+- All icons except the connection link and the stroked PC menu and brightness icons: history, audio output, show desktop, screen off.
 - Inlined as SVG paths with `class="ph"` (Phosphor draws them as filled shapes, not strokes).
 
 ## Open: the link icon

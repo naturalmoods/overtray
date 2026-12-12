@@ -495,8 +495,7 @@ function revealApp(shrinkAt) {
     ...latest.children,
     document.getElementById('empty'),
     dial,
-    outputOpen,
-    muteButton,
+    brightnessRow,
     audioUnavailable,
   ]);
 }
@@ -595,6 +594,7 @@ function renderAudio() {
   syncMeter();
   audioUnavailable.hidden = audio.available;
   audioControls.hidden = !audio.available;
+  outputOpen.disabled = !audio.available;
   if (!audio.available) {
     audioSignature = '';
     outputList.replaceChildren();
@@ -815,7 +815,8 @@ function openOutputSheet() {
 }
 
 function closeOutputSheet(refocus = true) {
-  return closeSheet(outputSheet, refocus ? outputOpen : null);
+  // The circle that opened it has folded away; focus goes back to the menu's own button.
+  return closeSheet(outputSheet, refocus ? pcToggle : null);
 }
 
 function showAudioError(key = 'audioError') {
@@ -830,7 +831,7 @@ const pcMenu = document.getElementById('pc-menu');
 const pcToggle = document.getElementById('pc-toggle');
 const pcSatellites = [...pcMenu.querySelectorAll('.pc-sat')];
 const pcBrightness = document.getElementById('pc-brightness');
-const pcBrightnessRow = pcBrightness.parentElement;
+const brightnessRow = document.getElementById('brightness-row');
 let brightnessQueued = null;
 let brightnessSending = false;
 const pcDesktop = pcMenu.querySelector('[data-action="desktop"]');
@@ -863,8 +864,8 @@ async function readPcState() {
     showOn(pcPlayPause, Boolean(state.playing));
     showOn(pcDesktop, Boolean(state.desktopShown));
     showScreenOn(state.screenOn !== false);
-    pcBrightnessRow.hidden = typeof state.brightness !== 'number';
-    if (!pcBrightnessRow.hidden && !brightnessSending) pcBrightness.value = String(state.brightness);
+    brightnessRow.hidden = typeof state.brightness !== 'number';
+    if (!brightnessRow.hidden && !brightnessSending) pcBrightness.value = String(state.brightness);
   } catch {
     // Offline: the circles keep the last known state.
   }
@@ -875,7 +876,6 @@ function setPcMenu(open) {
   document.body.classList.toggle('pc-open', open);
   pcToggle.setAttribute('aria-expanded', String(open));
   for (const button of pcSatellites) button.inert = !open;
-  pcBrightnessRow.inert = !open;
   if (open) readPcState();
 }
 
@@ -918,7 +918,13 @@ function setupPcMenu() {
     }, { capture: true, once: true });
   });
 
+  outputOpen.addEventListener('click', () => {
+    closePcMenu(false);
+    openOutputSheet();
+  });
+
   for (const button of pcSatellites) {
+    if (!button.dataset.action) continue;
     button.addEventListener('click', () => {
       postJson(`/api/pc/${button.dataset.action}`, {}).then(() => {
         vibrate();
@@ -1247,7 +1253,6 @@ function init() {
     event.preventDefault();
   });
 
-  outputOpen.addEventListener('click', openOutputSheet);
   document.getElementById('output-scrim').addEventListener('click', () => closeOutputSheet());
   outputList.addEventListener('click', (event) => {
     const option = event.target.closest('.output-option');
@@ -1294,12 +1299,16 @@ function init() {
   });
 
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') keepAwake();
+    if (document.visibilityState === 'visible') {
+      keepAwake();
+      readPcState();
+    }
     pollLoad();
     syncMeter();
   });
   keepAwake();
   setupNightShade();
+  readPcState();
 
   // Relative times go stale; refresh them quietly, without animation.
   setInterval(() => {
