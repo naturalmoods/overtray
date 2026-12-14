@@ -15,6 +15,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   previous, play/pause and next.
 - GPU load in the top bar, and on a wide screen (a phone on its side) the network traffic
   down and up.
+- The tray menu says when a newer release is out (checked on GitHub once a day) and opens
+  its release page.
 
 ## [0.2.0] - 2026-12-12
 

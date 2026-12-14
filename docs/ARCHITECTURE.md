@@ -112,6 +112,7 @@
 
 **TrayController**
 - Menu: connection status (access granted, paired phone online), Pair phone, Send test notification, Revoke pairing, Quit.
+- Update check (`UpdateCheck`): a minute after start and then once a day, `GET https://api.github.com/repos/naturalmoods/overtray/releases/latest` with only `Overtray/<version>` as the User-Agent. A newer `vX.Y.Z` tag shows "Update available" in the menu and a balloon; both open the release page, built from the tag, never taken from the answer. Nothing is downloaded.
 - Single instance (mutex). Starts at sign-in through an MSIX `StartupTask`.
 
 **Logging**

@@ -49,6 +49,7 @@ internal static class Program
         using var watcher = new NotificationWatcher(queue, icons, logs.CreateLogger<NotificationWatcher>());
         using var audio = new AudioOutputService(queue, logs.CreateLogger<AudioOutputService>());
         using var connections = new SseConnections(sessions);
+        using var updates = new UpdateCheck(logs.CreateLogger<UpdateCheck>());
         WebHost host = new(queue, codes, sessions, audio, connections, icons, watcher, logs);
 
         // Audio enumeration can be slow; the window and the phone page must not wait for it.
@@ -65,6 +66,7 @@ internal static class Program
         });
 
         watcher.Start();
+        updates.Start();
 
         bool started = false;
         try
@@ -72,7 +74,7 @@ internal static class Program
             started = StartWebHost(host, log);
             if (started)
             {
-                using var tray = new TrayController(codes, sessions, watcher, connections);
+                using var tray = new TrayController(codes, sessions, watcher, connections, updates);
                 using var display = new DisplayPower();
                 Application.Run(tray);
             }

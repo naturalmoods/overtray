@@ -77,6 +77,16 @@ public static class GpuLoad
 }
 ```
 
+## Overtray.Core.Updates (Updates/ReleaseTag.cs)
+
+```csharp
+public static class ReleaseTag
+{
+    public static Version? Parse(string? tag);                 // "v1.2.3" → 1.2.3; null otherwise (pre-releases too)
+    public static bool IsNewer(string? tag, Version current);  // compares three parts of current
+}
+```
+
 ## Overtray.Core.Events
 
 ```csharp
