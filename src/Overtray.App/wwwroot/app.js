@@ -35,6 +35,8 @@ const STRINGS = {
     screenOff: 'Turn the screen off',
     brightness: 'Monitor brightness',
     screenIsOff: 'The screen is off',
+    clearOnPc: 'Clear on PC',
+    clearError: 'Could not clear the notification on the PC.',
   },
 };
 
@@ -71,6 +73,7 @@ const detailSheet = document.getElementById('detail-sheet');
 const detailPanel = detailSheet.querySelector('.sheet-panel');
 const detailTitle = document.getElementById('detail-title');
 const detailList = document.getElementById('detail-list');
+const detailClear = document.getElementById('detail-clear');
 const audioUnavailable = document.getElementById('audio-unavailable');
 const audioError = document.getElementById('audio-error');
 const announcer = document.getElementById('announcer');
@@ -305,11 +308,30 @@ function renderDetail() {
     return;
   }
   detailTitle.textContent = detailApp;
+  detailClear.hidden = !items.some(isClearable);
   detailList.replaceChildren(...items.map((item) => {
     const entry = document.createElement('li');
     entry.append(buildCard(item, 'card history-card'));
     return entry;
   }));
+}
+
+// Still on the PC, and a real notification rather than an "N more" summary (negative id).
+const isClearable = (item) => !item.dismissed && Number(item.id) >= 0;
+
+// The PC removes them; the dismissed events that follow dim them here.
+async function clearDetail() {
+  const ids = notifications.filter((item) => (item.app ?? '') === detailApp && isClearable(item)).map((item) => item.id);
+  detailClear.disabled = true;
+  try {
+    await Promise.all(ids.map((id) => postJson(`/api/notifications/${encodeURIComponent(id)}/clear`, {})));
+    vibrate();
+    closeDetail();
+  } catch {
+    announcer.textContent = t('clearError');
+  } finally {
+    detailClear.disabled = false;
+  }
 }
 
 function openDetail(card) {
@@ -1283,6 +1305,7 @@ function init() {
     openDetail(card);
   });
   document.getElementById('detail-scrim').addEventListener('click', () => closeDetail());
+  detailClear.addEventListener('click', clearDetail);
   trackSwipe(detailPanel, (delta) => {
     if (delta > 60 && detailList.scrollTop <= 0) closeDetail();
   });

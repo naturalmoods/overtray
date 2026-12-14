@@ -7,6 +7,11 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- "Clear on PC" in an app's notification sheet removes its notifications from the Windows
+  notification center; the phone shows them as cleared.
+
 ## [0.2.0] - 2026-12-12
 
 Monitor brightness from the phone, a calmer phone at night, and a simpler audio area.

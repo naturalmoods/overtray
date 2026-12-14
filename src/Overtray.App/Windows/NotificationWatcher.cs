@@ -103,6 +103,27 @@ internal sealed class NotificationWatcher : IDisposable
         }
     }
 
+    // Removes a notification from the Windows notification center at the phone's request; the next
+    // poll sees it gone and sends the usual notification-dismissed event.
+    public bool Clear(long id)
+    {
+        // Negative ids are the phone-only "N more notifications" summaries.
+        if (id is < 0 or > uint.MaxValue || Access != NotificationAccess.Granted)
+            return false;
+
+        try
+        {
+            UserNotificationListener.Current.RemoveNotification((uint)id);
+            _log.LogInformation("Notification cleared from the phone");
+            return true;
+        }
+        catch (Exception ex)
+        {
+            LogFailure("Clearing a notification failed", ex);
+            return false;
+        }
+    }
+
     public void Dispose()
     {
         lock (_gate)

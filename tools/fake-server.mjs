@@ -228,6 +228,19 @@ async function route(req, res) {
     return sendJson(res, 202, notification);
   }
 
+  // Cleared from the phone: like the app, the dismissed event follows a poll later.
+  const clear = path.match(/^\/api\/notifications\/(-?\d+)\/clear$/);
+  if (req.method === 'POST' && clear) {
+    const notification = notifications.find((item) => item.id === Number(clear[1]));
+    if (!notification || Number(clear[1]) < 0) return send(res, 503);
+    setTimeout(() => {
+      if (notification.dismissed) return;
+      notification.dismissed = true;
+      publish('notification-dismissed', { id: notification.id });
+    }, 300);
+    return send(res, 204);
+  }
+
   // Closed on the PC: the newest notification that is still there, or ?id=.
   if (req.method === 'POST' && path === '/dev/dismiss') {
     const id = Number(url.searchParams.get('id'));

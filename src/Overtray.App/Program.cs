@@ -49,7 +49,7 @@ internal static class Program
         using var watcher = new NotificationWatcher(queue, icons, logs.CreateLogger<NotificationWatcher>());
         using var audio = new AudioOutputService(queue, logs.CreateLogger<AudioOutputService>());
         using var connections = new SseConnections(sessions);
-        WebHost host = new(queue, codes, sessions, audio, connections, icons, logs);
+        WebHost host = new(queue, codes, sessions, audio, connections, icons, watcher, logs);
 
         // Audio enumeration can be slow; the window and the phone page must not wait for it.
         _ = Task.Run(() =>

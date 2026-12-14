@@ -1759,6 +1759,29 @@ body.pc-open .pc-scrim {
   }
 }
 
+/* The detail sheet's title with the "Clear on PC" button beside it. */
+.sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.sheet-head .sheet-title {
+  margin: 0;
+}
+
+.sheet-head .ghost {
+  flex: none;
+  min-height: 36px;
+  color: var(--muted);
+}
+
+.sheet-head .ghost:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 #detail-title {
   font-family: inherit;
   font-size: var(--fs-control);

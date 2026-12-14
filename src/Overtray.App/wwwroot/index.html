@@ -169,7 +169,11 @@
       <div id="detail-scrim" class="sheet-scrim"></div>
       <section class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="detail-title" tabindex="-1">
         <span class="sheet-handle" aria-hidden="true"></span>
-        <h2 id="detail-title" class="sheet-title"></h2>
+        <div class="sheet-head">
+          <h2 id="detail-title" class="sheet-title"></h2>
+          <!-- Removes this app's notifications from the PC's notification center too. -->
+          <button id="detail-clear" class="ghost" type="button" data-i18n="clearOnPc" hidden>Clear on PC</button>
+        </div>
         <ol id="detail-list" class="history-list"></ol>
       </section>
     </div>

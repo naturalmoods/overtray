@@ -28,6 +28,7 @@ internal static class Endpoints
         app.MapGet("/api/events", StreamAsync);
         app.MapPost("/api/audio/default", SetDefaultAsync);
         app.MapPost("/api/audio/volume", SetVolumeAsync);
+        app.MapPost("/api/notifications/{id:long}/clear", ClearNotification);
         app.MapGet("/api/icons/{id}", GetIcon);
         app.MapGet("/api/meter", MeterAsync);
         app.MapPost("/api/pc/brightness", SetBrightnessAsync);
@@ -186,6 +187,16 @@ internal static class Endpoints
             while (subscription.Events.TryRead(out var evt))
                 await WriteAsync(response, EventText(evt), stop);
         }
+    }
+
+    // Removes one notification from the PC's notification center; the dismissed event follows.
+    private static IResult ClearNotification(long id, HttpContext context, NotificationWatcher watcher)
+    {
+        // Same CSRF guard as the audio endpoints: JSON only.
+        if (!context.Request.HasJsonContentType())
+            return Results.StatusCode(StatusCodes.Status415UnsupportedMediaType);
+
+        return watcher.Clear(id) ? Results.NoContent() : Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
     }
 
     // A fixed list of desktop actions; any other name is a 404.
