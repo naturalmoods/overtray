@@ -1,7 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Text;
 using Microsoft.Extensions.Logging;
-using Windows.Media.Control;
 
 namespace Overtray.App.Windows;
 
@@ -14,6 +13,8 @@ internal static class DesktopActions
     private const int ScMonitorPower = 0xF170;
     private const int MonitorOff = 2;
     private static readonly IntPtr Broadcast = 0xFFFF; // HWND_BROADCAST
+    private const byte MediaNext = 0xB0; // VK_MEDIA_NEXT_TRACK
+    private const byte MediaPrevious = 0xB1; // VK_MEDIA_PREV_TRACK
     private const byte MediaPlayPause = 0xB3; // VK_MEDIA_PLAY_PAUSE
     private const uint ExtendedKey = 0x1;
     private const uint KeyUp = 0x2;
@@ -49,12 +50,18 @@ internal static class DesktopActions
         return done;
     }
 
-    // The keyboard's play/pause media key: whichever player Windows routes media keys to answers it.
-    public static bool PlayPause(ILogger log)
+    // The keyboard's media keys: whichever player Windows routes media keys to answers them.
+    public static bool PlayPause(ILogger log) => MediaKey(MediaPlayPause, "Play/pause", log);
+
+    public static bool NextTrack(ILogger log) => MediaKey(MediaNext, "Next track", log);
+
+    public static bool PreviousTrack(ILogger log) => MediaKey(MediaPrevious, "Previous track", log);
+
+    private static bool MediaKey(byte key, string name, ILogger log)
     {
-        keybd_event(MediaPlayPause, 0, ExtendedKey, 0);
-        keybd_event(MediaPlayPause, 0, ExtendedKey | KeyUp, 0);
-        log.LogInformation("Play/pause key sent");
+        keybd_event(key, 0, ExtendedKey, 0);
+        keybd_event(key, 0, ExtendedKey | KeyUp, 0);
+        log.LogInformation("{Key} key sent", name);
         return true;
     }
 
@@ -65,24 +72,6 @@ internal static class DesktopActions
         var name = new StringBuilder(32);
         return GetClassName(GetForegroundWindow(), name, name.Capacity) > 0
             && name.ToString() is "WorkerW" or "Progman";
-    }
-
-    // The session Windows sends the media keys to, as the play/pause button shows it.
-    private static readonly Lazy<Task<GlobalSystemMediaTransportControlsSessionManager>> MediaSessions =
-        new(() => GlobalSystemMediaTransportControlsSessionManager.RequestAsync().AsTask());
-
-    public static async Task<bool> IsPlayingAsync(ILogger log)
-    {
-        try
-        {
-            var session = (await MediaSessions.Value.ConfigureAwait(false)).GetCurrentSession();
-            return session?.GetPlaybackInfo().PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
-        }
-        catch (Exception ex)
-        {
-            log.LogWarning(ex, "Media playback state not available");
-            return false;
-        }
     }
 
     [DllImport("user32.dll", ExactSpelling = true)]

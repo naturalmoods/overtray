@@ -36,6 +36,9 @@ const STRINGS = {
     brightness: 'Monitor brightness',
     screenIsOff: 'The screen is off',
     clearOnPc: 'Clear on PC',
+    previousTrack: 'Previous track',
+    nextTrack: 'Next track',
+    mediaError: 'Could not reach the player.',
     clearError: 'Could not clear the notification on the PC.',
   },
 };
@@ -543,7 +546,8 @@ function setLinkState(state) {
   document.body.dataset.link = state;
 }
 
-// PC load in the top bar, asked for only while the page is live and on screen.
+// PC load in the top bar and the track the PC plays, asked for only while the page is live and
+// on screen.
 const LOAD_POLL_MS = 2000;
 let loadTimer = 0;
 let loadBusy = false;
@@ -552,6 +556,38 @@ async function pollLoad() {
   clearTimeout(loadTimer);
   if (loadBusy || !live || document.hidden) return;
   loadBusy = true;
+  await Promise.all([readLoad(), readMedia()]);
+  loadBusy = false;
+  if (live && !document.hidden) loadTimer = setTimeout(pollLoad, LOAD_POLL_MS);
+}
+
+const nowPlaying = document.getElementById('now-playing');
+const npArt = document.getElementById('np-art');
+const npPlay = document.getElementById('np-play');
+
+async function readMedia() {
+  try {
+    const response = await fetch('/api/media', { credentials: 'same-origin', cache: 'no-store' });
+    if (!response.ok) return;
+    const track = await response.json();
+    nowPlaying.hidden = !track?.title;
+    if (nowPlaying.hidden) return;
+    document.getElementById('np-title').textContent = String(track.title);
+    document.getElementById('np-artist').textContent = String(track.artist ?? '');
+    const art = /^[0-9a-f]{16}$/.test(track.art ?? '') ? `/api/media/art/${track.art}` : '';
+    if (npArt.getAttribute('src') !== art) {
+      npArt.hidden = !art;
+      if (art) npArt.src = art;
+      else npArt.removeAttribute('src');
+    }
+    showOn(npPlay, Boolean(track.playing));
+    showOn(pcPlayPause, Boolean(track.playing));
+  } catch {
+    // Offline for a moment: keep the last track.
+  }
+}
+
+async function readLoad() {
   try {
     const response = await fetch('/api/system', { credentials: 'same-origin', cache: 'no-store' });
     const load = response.ok ? await response.json() : null;
@@ -565,10 +601,23 @@ async function pollLoad() {
     }
   } catch {
     // Offline for a moment: keep the last values, the event stream reports the link itself.
-  } finally {
-    loadBusy = false;
   }
-  if (live && !document.hidden) loadTimer = setTimeout(pollLoad, LOAD_POLL_MS);
+}
+
+function setupNowPlaying() {
+  npArt.addEventListener('error', () => { npArt.hidden = true; });
+  for (const button of nowPlaying.querySelectorAll('.np-button')) {
+    button.addEventListener('click', () => {
+      postJson(`/api/pc/${button.dataset.action}`, {}).then(() => {
+        vibrate();
+        if (button === npPlay) showOn(npPlay, !npPlay.hasAttribute('data-on'));
+        // The player takes a moment to switch tracks; then show the new one.
+        setTimeout(readMedia, 400);
+      }, () => {
+        announcer.textContent = t('mediaError');
+      });
+    });
+  }
 }
 
 function setLive(value) {
@@ -1288,6 +1337,7 @@ function init() {
 
   linkBig.addEventListener('click', reconnectNow);
   setupPcMenu();
+  setupNowPlaying();
   historyOpen.addEventListener('click', openHistory);
   historyClose.addEventListener('click', () => closeHistory());
   document.addEventListener('keydown', (event) => {

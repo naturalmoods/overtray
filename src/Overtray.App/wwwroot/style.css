@@ -1098,6 +1098,94 @@ body[data-link='live'] .link-screen {
   accent-color: var(--accent);
 }
 
+/* The track the PC plays: cover, title and artist, then the media keys. */
+.now-playing {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  max-width: 26rem;
+  min-height: var(--control-height);
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.now-playing[hidden],
+.np-art[hidden] {
+  display: none;
+}
+
+.np-art {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  object-fit: cover;
+}
+
+.np-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  margin: 0 0 0 var(--space-1);
+  line-height: 1.3;
+}
+
+.np-title,
+.np-artist {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.np-title {
+  font-size: var(--fs-control);
+  font-weight: 600;
+}
+
+.np-artist {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.np-button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.np-button svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.np-button[data-on] .pc-off,
+.np-button:not([data-on]) .pc-on {
+  display: none;
+}
+
+.np-button:active {
+  background: var(--surface);
+}
+
+.np-button:focus-visible,
 .dial-mute:focus-visible,
 .icon-button:focus-visible,
 .ghost:focus-visible,

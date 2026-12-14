@@ -11,6 +11,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - "Clear on PC" in an app's notification sheet removes its notifications from the Windows
   notification center; the phone shows them as cleared.
+- Now playing under the volume dial: the cover, title and artist of what the PC plays, with
+  previous, play/pause and next.
 
 ## [0.2.0] - 2026-12-12
 
