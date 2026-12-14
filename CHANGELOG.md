@@ -13,6 +13,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   notification center; the phone shows them as cleared.
 - Now playing under the volume dial: the cover, title and artist of what the PC plays, with
   previous, play/pause and next.
+- GPU load in the top bar, and on a wide screen (a phone on its side) the network traffic
+  down and up.
 
 ## [0.2.0] - 2026-12-12
 

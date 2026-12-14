@@ -39,6 +39,7 @@ const STRINGS = {
     previousTrack: 'Previous track',
     nextTrack: 'Next track',
     mediaError: 'Could not reach the player.',
+    network: 'Network, bytes per second down and up',
     clearError: 'Could not clear the notification on the PC.',
   },
 };
@@ -117,6 +118,7 @@ function applyI18n() {
   historyPanel.setAttribute('aria-label', t('history'));
   dial.setAttribute('aria-label', t('volume'));
   historyOpen.title = t('history');
+  document.getElementById('net-reading').title = t('network');
 }
 
 function parseJson(data) {
@@ -587,6 +589,14 @@ async function readMedia() {
   }
 }
 
+// Bytes per second, short: 0K, 840K, 1.2M, 35M, 1.1G.
+function formatRate(bytes) {
+  const short = (value, unit) => `${value < 10 ? value.toFixed(1).replace(/\.0$/, '') : Math.round(value)}${unit}`;
+  if (bytes >= 1e9) return short(bytes / 1e9, 'G');
+  if (bytes >= 1e6) return short(bytes / 1e6, 'M');
+  return `${Math.round(bytes / 1e3)}K`;
+}
+
 async function readLoad() {
   try {
     const response = await fetch('/api/system', { credentials: 'same-origin', cache: 'no-store' });
@@ -599,6 +609,13 @@ async function readLoad() {
       document.getElementById('memory-load').textContent = memory;
       systemLoad.hidden = false;
     }
+    // GPU is null where the driver has no GPU counters.
+    const gpu = percent(load?.gpu);
+    document.getElementById('gpu-reading').hidden = gpu === null;
+    if (gpu !== null) document.getElementById('gpu-load').textContent = gpu;
+    const net = Number.isFinite(load?.down) && Number.isFinite(load?.up);
+    document.getElementById('net-reading').hidden = !net;
+    if (net) document.getElementById('net-load').textContent = `↓${formatRate(load.down)} ↑${formatRate(load.up)}`;
   } catch {
     // Offline for a moment: keep the last values, the event stream reports the link itself.
   }

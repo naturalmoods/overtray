@@ -66,6 +66,17 @@ public sealed class BurstLimiter
 public sealed record SuppressedBurst(string App, int Count);
 ```
 
+## Overtray.Core.Stats (Stats/GpuLoad.cs)
+
+```csharp
+public static class GpuLoad
+{
+    // "GPU Engine(*)\Utilization Percentage" instances ("pid_…_luid_…_phys_0_eng_0_engtype_3D", percent):
+    // summed per GPU and engine type, the busiest sum as 0..1. null when no instance name could be read.
+    public static double? FromEngines(IEnumerable<KeyValuePair<string, double>> engines);
+}
+```
+
 ## Overtray.Core.Events
 
 ```csharp

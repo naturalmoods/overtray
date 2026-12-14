@@ -325,7 +325,8 @@ async function route(req, res) {
   // A made-up PC load that drifts a little between polls.
   if (req.method === 'GET' && path === '/api/system') {
     const drift = (base, spread) => Math.round((base + (Math.random() - 0.5) * spread) * 1000) / 1000;
-    return sendJson(res, 200, { cpu: drift(0.18, 0.2), memory: drift(0.47, 0.04) });
+    const rate = (base) => Math.round(base * (0.5 + Math.random()));
+    return sendJson(res, 200, { cpu: drift(0.18, 0.2), memory: drift(0.47, 0.04), gpu: drift(0.32, 0.2), down: rate(2_400_000), up: rate(180_000) });
   }
 
   if (req.method === 'POST' && path === '/dev/reset') {

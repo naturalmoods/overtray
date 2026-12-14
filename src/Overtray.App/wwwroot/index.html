@@ -106,6 +106,8 @@
           <p id="system-load" class="system-load" title="PC load" hidden>
             <span>CPU <b id="cpu-load"></b>%</span>
             <span>RAM <b id="memory-load"></b>%</span>
+            <span id="gpu-reading" hidden>GPU <b id="gpu-load"></b>%</span>
+            <span id="net-reading" hidden>NET <b id="net-load"></b></span>
           </p>
           <button id="history-open" class="icon-button" type="button" aria-haspopup="dialog" hidden>
             <svg class="ph" viewBox="0 0 256 256" aria-hidden="true"><path d="M136,80v43.47l36.12,21.67a8,8,0,0,1-8.24,13.72l-40-24A8,8,0,0,1,120,128V80a8,8,0,0,1,16,0Zm-8-48A95.44,95.44,0,0,0,60.08,60.15C52.81,67.51,46.35,74.59,40,82V64a8,8,0,0,0-16,0v40a8,8,0,0,0,8,8H72a8,8,0,0,0,0-16H49c7.15-8.42,14.27-16.35,22.39-24.57a80,80,0,1,1,1.66,114.75,8,8,0,1,0-11,11.64A96,96,0,1,0,128,32Z"/></svg>
@@ -152,19 +154,21 @@
             <span id="np-title" class="np-title"></span>
             <span id="np-artist" class="np-artist"></span>
           </p>
-          <button class="np-button" data-action="previous" type="button">
-            <svg class="pc-stroke" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.5 6v12l-9-6zM6.5 6v12"/></svg>
-            <span class="sr-only" data-i18n="previousTrack">Previous track</span>
-          </button>
-          <button id="np-play" class="np-button" data-action="play-pause" data-label-on="pause" data-label-off="play" type="button">
-            <svg class="pc-stroke pc-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 6v12M15.5 6v12"/></svg>
-            <svg class="pc-stroke pc-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 5.5v13l10-6.5z"/></svg>
-            <span class="sr-only" data-i18n="play">Play</span>
-          </button>
-          <button class="np-button" data-action="next" type="button">
-            <svg class="pc-stroke" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6v12l9-6zM17.5 6v12"/></svg>
-            <span class="sr-only" data-i18n="nextTrack">Next track</span>
-          </button>
+          <div class="np-controls">
+            <button class="np-button" data-action="previous" type="button">
+              <svg class="pc-stroke" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.5 6v12l-9-6zM6.5 6v12"/></svg>
+              <span class="sr-only" data-i18n="previousTrack">Previous track</span>
+            </button>
+            <button id="np-play" class="np-button" data-action="play-pause" data-label-on="pause" data-label-off="play" type="button">
+              <svg class="pc-stroke pc-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 6v12M15.5 6v12"/></svg>
+              <svg class="pc-stroke pc-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 5.5v13l10-6.5z"/></svg>
+              <span class="sr-only" data-i18n="play">Play</span>
+            </button>
+            <button class="np-button" data-action="next" type="button">
+              <svg class="pc-stroke" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6v12l9-6zM17.5 6v12"/></svg>
+              <span class="sr-only" data-i18n="nextTrack">Next track</span>
+            </button>
+          </div>
         </div>
         <!-- One brightness for all monitors; hidden when none takes it over DDC/CI. -->
         <label id="brightness-row" class="brightness-row" hidden>
