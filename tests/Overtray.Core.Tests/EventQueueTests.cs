@@ -36,15 +36,25 @@ public sealed class EventQueueTests
     }
 
     [Fact]
-    public void History_is_newest_first_and_capped_at_five()
+    public void History_is_newest_first_and_capped_at_its_size()
     {
-        var queue = new EventQueue();
+        var queue = new EventQueue(historySize: 5);
         for (var id = 1; id <= 6; id++)
             queue.PublishNotification(Item(id, $"line {id}"));
 
         var notifications = queue.GetState().Notifications;
 
         Assert.Equal(new long[] { 6, 5, 4, 3, 2 }, notifications.Select(item => item.Id));
+    }
+
+    [Fact]
+    public void History_keeps_thirty_by_default()
+    {
+        var queue = new EventQueue();
+        for (var id = 1; id <= 31; id++)
+            queue.PublishNotification(Item(id, $"line {id}"));
+
+        Assert.Equal(30, queue.GetState().Notifications.Count);
     }
 
     [Fact]

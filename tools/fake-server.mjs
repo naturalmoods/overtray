@@ -229,7 +229,7 @@ async function route(req, res) {
     // Like the app: an id derived from the app name. noIcon leaves it out, to see the page without one.
     notification.iconId = body.noIcon ? null : createHash('sha256').update(notification.app).digest('hex').slice(0, 16);
     sample += 1;
-    notifications = [notification, ...notifications].slice(0, 5);
+    notifications = [notification, ...notifications].slice(0, 30);
     publish('notification', notification);
     return sendJson(res, 202, notification);
   }

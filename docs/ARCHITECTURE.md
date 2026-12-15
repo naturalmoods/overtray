@@ -7,7 +7,7 @@
 ### MVP
 
 - **Every new notification** that reaches the Windows notification center shows up on the phone, with no per-app filtering: source app, time, text.
-- **History:** swipe up to see the last 5 notifications, newest first.
+- **Recent notifications:** the last 30 stay on the page, grouped by app, in a list that scrolls.
 - **Audio-output switcher:** the phone shows the PC's active output device and switches between devices (speakers, headphones, HDMI) with one tap.
 - Banners and sounds can be turned off per app on the PC, so notifications only "pop up" on the phone.
 
@@ -66,7 +66,7 @@
 ┌─────────────────────────────────────┼──────────────────────────┐
 │ Android phone on a charger          ▼                          │
 │   Tailscale app (VPN)  →  Chrome: index.html                   │
-│   EventSource /api/events, Wake Lock, cards, history,          │
+│   EventSource /api/events, Wake Lock, notification list,       │
 │   volume dial, brightness slider, PC menu                      │
 └────────────────────────────────────────────────────────────────┘
 ```
@@ -96,7 +96,7 @@
 
 **EventQueue** (`Overtray.Core`)
 - Monotonic sequence number (`seq`), at most 200 events, nothing older than 60 seconds is replayed on reconnect.
-- Keeps the last 5 notifications (history) and the current audio state separately. `/api/state` serves these.
+- Keeps the last 30 notifications (history) and the current audio state separately. `/api/state` serves these.
 - `instanceId`: generated at process start. If the phone sees a different one than before, it fetches the full state without re-flashing old cards.
 
 **Pairing / SessionStore** (`Overtray.Core`)
@@ -122,11 +122,10 @@
 
 - `index.html`, `app.js`, `style.css`, no framework, dark theme.
 - On load `GET /api/state`, then `EventSource('/api/events')`. On reconnect the browser sends `Last-Event-ID` automatically.
-- Notifications: grouped by app, a group in the order of its newest notification, with a count when it holds more than one. The newest group as a large card (app icon, app, time, text), the next two as rows with the icon, app name and time above one line of text. A tap (or Enter) opens a bottom sheet with the full text of every notification of that app, and a "Clear on PC" button that removes them from the Windows notification center. A notification closed, cleared or expired on the PC stays, dimmed and marked "Cleared"; the newest flashes on arrival, optional vibration (`navigator.vibrate`). Fonts: Geist for text, Geist Mono for uppercase labels and times (both self-hosted, OFL).
-- Short screens: the dial and the newest card's line count shrink with the screen height; a list longer than its space scrolls in place, with a fade at the bottom while more is below.
-- Swipe up: history list, last 5, newest first; only while the notification list does not scroll (the history button always opens it).
+- Notifications: grouped by app, a group in the order of its newest notification, with a count when it holds more than one. The newest group as a large card (app icon, app, time, text), the others as rows with the icon, app name and time above one line of text. A tap (or Enter) opens a bottom sheet with the full text of every notification of that app, and a "Clear on PC" button that removes them from the Windows notification center. A notification closed, cleared or expired on the PC stays, dimmed and marked "Cleared"; the newest flashes on arrival, optional vibration (`navigator.vibrate`). Fonts: Geist for text, Geist Mono for uppercase labels and times (both self-hosted, OFL).
+- The list scrolls in place when it is longer than its space, with a fade at the bottom while more is below. Upright it sits above the dial; on a phone on its side it fills the left column and the dial stands on the right. Short screens shrink the dial and the newest card's line count.
 - Connection screen: while not live the page is hidden and a big link icon sits alone in the middle of the dark screen: red broken link when lost; while connecting, yellow with the halves pulled apart, drifting slightly back and forth with a soft colour pulse so they never stand still. Tapping it reconnects at once instead of waiting for the backoff. Connecting is the only slow part. On connect everything is quick and overlapping, with no pause: `playJoin` slides the halves fast into each other (from red they first snap back and turn yellow, flowing straight into the slide); the turn onto the diagonal, going green as the bar fills in, starts while they are still sliding; `revealApp` starts shrinking the link (slow start, fast end) while it turns and opens the page through a growing circular mask with a feathered edge (the `--reveal-r` custom property on `#app`), with a faint amber glow on that soft edge; the circle grows to just past the corners, then the mask is dropped. Each part of the page fades in and slides up when the circle reaches it, staggered in that order and never two at once (cards drawn during the reveal wait for it too). Skipped with reduced motion. `docs/videos/connect-animation.mp4` shows it.
-- Top bar: the brand with a small green link while connected, the PC menu circle in the middle, and the PC load (CPU, RAM, GPU, and the network down and up on screens wider than 820 px) and the history button at the right edge.
+- Top bar: the brand with a small green link while connected, the PC menu circle in the middle, and the PC load at the right edge: CPU, RAM, GPU, and the network down and up on screens wider than 820 px, each behind a Phosphor icon (the words are there for screen readers).
 - Audio output: a rotary volume dial (drag around the ring, or arrow keys; ARIA slider) for the default device; a tap on the readout in its middle mutes or unmutes (`POST /api/audio/volume`). The PC menu's speaker circle opens a bottom sheet listing the devices (`POST /api/audio/default`).
 - Now playing: a strip under the dial with the cover, title and artist of what the PC plays, and previous, play/pause and next buttons (`POST /api/pc/{previous|play-pause|next}`); hidden while no player has a track.
 - Monitor brightness: a slider under the dial, one value for all monitors (`POST /api/pc/brightness`), read on load and whenever the page comes back; hidden when no monitor takes it.
@@ -203,7 +202,7 @@ Event types: `notification`, `notification-update`, `notification-dismissed`, `a
 
 - **Network:** Kestrel listens on loopback only. The only way in is `tailscale serve`, so only devices on the tailnet. `tailscale funnel` must never be used.
 - **Authentication:** single-use QR pairing, then a revocable session cookie. Optional second layer: check the `Tailscale-User-Login` header that `tailscale serve` adds.
-- **Data:** notifications live only in the PC's memory, the last 5 in the phone's DOM. The phone stores nothing in `localStorage`.
+- **Data:** notifications live only in the PC's memory, the last 30 in the phone's DOM. The phone stores nothing in `localStorage`.
 - **CT logs:** the ts.net certificate puts the PC's Tailscale name into public Certificate Transparency logs. Document this for users and recommend a non-descriptive machine name.
 - **Signing keys:** private keys live only in GitHub secrets and on the maintainer's machine.
 - `SECURITY.md` describes private vulnerability reporting (GitHub Security Advisories).

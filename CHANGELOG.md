@@ -7,6 +7,12 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- The top bar marks CPU, RAM, GPU and network with icons instead of words.
+- The notification list keeps the last 30 notifications and scrolls; on a phone on its side
+  it fills the left column. The separate history view and its button are gone.
+
 ## [0.3.0] - 2026-12-15
 
 Clear notifications on the PC from the phone, now playing with cover art, GPU and network

@@ -22,7 +22,7 @@ public sealed class EventQueue
         TimeProvider? time = null,
         int capacity = 200,
         TimeSpan? replayWindow = null,
-        int historySize = 5)
+        int historySize = 30)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(capacity, 1);
         ArgumentOutOfRangeException.ThrowIfLessThan(historySize, 1);
