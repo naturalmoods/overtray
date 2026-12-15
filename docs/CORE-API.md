@@ -66,6 +66,27 @@ public sealed class BurstLimiter
 public sealed record SuppressedBurst(string App, int Count);
 ```
 
+## Overtray.Core.Stats (Stats/GpuLoad.cs)
+
+```csharp
+public static class GpuLoad
+{
+    // "GPU Engine(*)\Utilization Percentage" instances ("pid_…_luid_…_phys_0_eng_0_engtype_3D", percent):
+    // summed per GPU and engine type, the busiest sum as 0..1. null when no instance name could be read.
+    public static double? FromEngines(IEnumerable<KeyValuePair<string, double>> engines);
+}
+```
+
+## Overtray.Core.Updates (Updates/ReleaseTag.cs)
+
+```csharp
+public static class ReleaseTag
+{
+    public static Version? Parse(string? tag);                 // "v1.2.3" → 1.2.3; null otherwise (pre-releases too)
+    public static bool IsNewer(string? tag, Version current);  // compares three parts of current
+}
+```
+
 ## Overtray.Core.Events
 
 ```csharp

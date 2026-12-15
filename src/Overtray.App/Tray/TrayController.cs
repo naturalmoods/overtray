@@ -11,6 +11,7 @@ internal sealed class TrayController : ApplicationContext
     private readonly SessionStore _sessions;
     private readonly NotificationWatcher _watcher;
     private readonly SseConnections _connections;
+    private readonly UpdateCheck _updates;
     private readonly NotifyIcon _tray;
     // The amber link while the phone is connected, red while it is not.
     private readonly Icon _iconOnline = LoadIcon("overtray.ico");
@@ -19,18 +20,22 @@ internal sealed class TrayController : ApplicationContext
     private readonly ToolStripMenuItem _accessItem = new() { Enabled = false };
     private readonly ToolStripMenuItem _phoneItem = new() { Enabled = false };
     private readonly ToolStripMenuItem _revokeItem = new("Revoke pairing");
+    private readonly ToolStripMenuItem _updateItem = new() { Available = false };
+    private Version? _update;
     private PairingQrForm? _pairingForm;
 
     public TrayController(
         PairingCodes codes,
         SessionStore sessions,
         NotificationWatcher watcher,
-        SseConnections connections)
+        SseConnections connections,
+        UpdateCheck updates)
     {
         _codes = codes;
         _sessions = sessions;
         _watcher = watcher;
         _connections = connections;
+        _updates = updates;
 
         // Creating the handle installs the WinForms message loop for this thread, so background
         // events can be marshalled with BeginInvoke.
@@ -41,6 +46,7 @@ internal sealed class TrayController : ApplicationContext
         [
             _accessItem,
             _phoneItem,
+            _updateItem,
             new ToolStripSeparator(),
             Item("Notification access…", RequestAccess),
             Item("Pair phone", PairPhone),
@@ -51,6 +57,7 @@ internal sealed class TrayController : ApplicationContext
         ]);
         menu.Opening += (_, _) => Refresh();
         _revokeItem.Click += (_, _) => Revoke();
+        _updateItem.Click += (_, _) => OpenUpdate();
 
         _tray = new NotifyIcon
         {
@@ -59,9 +66,11 @@ internal sealed class TrayController : ApplicationContext
             ContextMenuStrip = menu,
             Visible = true,
         };
+        _tray.BalloonTipClicked += (_, _) => OpenUpdate();
 
         _watcher.AccessChanged += OnSourceChanged;
         _connections.Changed += OnSourceChanged;
+        _updates.Found += OnUpdateFound;
         Refresh();
     }
 
@@ -71,6 +80,7 @@ internal sealed class TrayController : ApplicationContext
         {
             _watcher.AccessChanged -= OnSourceChanged;
             _connections.Changed -= OnSourceChanged;
+            _updates.Found -= OnUpdateFound;
             _pairingForm?.Close();
             _tray.Visible = false;
             _tray.Dispose();
@@ -108,6 +118,20 @@ internal sealed class TrayController : ApplicationContext
             _ui.BeginInvoke(action);
         else
             action();
+    }
+
+    private void OnUpdateFound(Version version) => OnUi(() =>
+    {
+        _update = version;
+        _updateItem.Text = $"Update available: {version.ToString(3)}…";
+        _updateItem.Available = true;
+        _tray.ShowBalloonTip(10_000, "Overtray", $"Version {version.ToString(3)} is available. Click to open the release page.", ToolTipIcon.Info);
+    });
+
+    private void OpenUpdate()
+    {
+        if (_update is not null)
+            Process.Start(new ProcessStartInfo(UpdateCheck.ReleasePage(_update).AbsoluteUri) { UseShellExecute = true });
     }
 
     private void Refresh()

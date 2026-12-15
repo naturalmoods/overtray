@@ -9,8 +9,11 @@ Az Overtray a Windows tálcán fut. Minden értesítés, ami megjelenik a Window
 központjában, nagy kártyaként jelenik meg egy töltőn tartott Android telefon böngészőjében.
 Ugyanezen az oldalon állítható a PC hangereje és a monitorok fényereje. A felső sáv
 menüjéből váltható a hangkimenet hangszóró, fejhallgató és HDMI között, megjeleníthető az
-asztal, elindítható vagy megállítható a lejátszás, és kikapcsolható a képernyő. Nincs
-Android-alkalmazás, nincs fiók, nincs felhő: a telefon a saját Tailscale-hálózatodon keresztül beszél a PC-vel.
+asztal, elindítható vagy megállítható a lejátszás, és kikapcsolható a képernyő. A
+hangerőtárcsa alatt látszik, mit játszik a PC, előző és következő számmal; a felső sáv a PC
+processzor-, memória-, GPU- és hálózati terhelését mutatja, és egy értesítés a telefonról a
+PC-n is törölhető. Nincs Android-alkalmazás, nincs fiók, nincs felhő: a telefon a saját
+Tailscale-hálózatodon keresztül beszél a PC-vel.
 
 A program felülete (a telefonos oldal és a tálcamenü) angol nyelvű.
 
@@ -70,6 +73,9 @@ A részletek, a telefon akkumulátor-beállításai és a hibaelhárítás:
   érhető el.
 - A párosítás egyszer használatos QR-kóddal történik. A munkamenet visszavonható, HttpOnly
   cookie; a tálcamenüből lehet visszavonni.
+- A tálcás alkalmazás naponta egyszer megkérdezi a GitHubot (`api.github.com`), mi a
+  legújabb kiadás; csak a saját verziószámát küldi el. Ha van újabb, a tálcamenüben
+  felajánlja a kiadás oldalát. Magától semmit nem tölt le és nem telepít.
 - A ts.net tanúsítvány bekerül a nyilvános Certificate Transparency naplókba, a gépneveddel
   együtt. Használj semmitmondó gépnevet; lásd a [docs/SETUP.md](docs/SETUP.md) fájlt.
 

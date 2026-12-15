@@ -9,8 +9,11 @@ Overtray runs in the Windows tray. Every notification that reaches the Windows
 notification center appears as a large card in the browser of an Android phone you keep
 on a charger. The same page sets the PC's volume and the monitors' brightness, and a menu
 in the top bar switches the audio output between speakers, headphones and HDMI, shows the
-desktop, plays or pauses the media and turns the screens off. No Android app, no account,
-no cloud: the phone talks to the PC over your own Tailscale network.
+desktop, plays or pauses the media and turns the screens off. Under the volume dial the
+page shows what the PC plays, with previous and next; the top bar shows the PC's CPU,
+memory, GPU and network load, and a notification can be cleared on the PC from the phone.
+No Android app, no account, no cloud: the phone talks to the PC over your own Tailscale
+network.
 
 <p>
   <img src="docs/videos/connect-animation.gif" width="260" alt="The phone page loses the PC, connects again and opens onto the notifications and the volume dial">
@@ -63,6 +66,9 @@ The developer setup is in [docs/SETUP.md#developers](docs/SETUP.md#developers).
   is never used, so nothing is reachable from the internet.
 - Pairing is a single-use QR code. The session is a revocable, HttpOnly cookie; revoke it
   from the tray menu.
+- Once a day the tray app asks GitHub (`api.github.com`) for the latest release, sending
+  only its own version, and offers the release page in the tray menu when a newer one is
+  out. Nothing is downloaded or installed by itself.
 - A ts.net certificate appears in public Certificate Transparency logs, together with the
   machine name. Use a non-descriptive machine name; see [docs/SETUP.md](docs/SETUP.md).
 

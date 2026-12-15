@@ -28,6 +28,7 @@ internal static class Endpoints
         app.MapGet("/api/events", StreamAsync);
         app.MapPost("/api/audio/default", SetDefaultAsync);
         app.MapPost("/api/audio/volume", SetVolumeAsync);
+        app.MapPost("/api/notifications/{id:long}/clear", ClearNotification);
         app.MapGet("/api/icons/{id}", GetIcon);
         app.MapGet("/api/meter", MeterAsync);
         app.MapPost("/api/pc/brightness", SetBrightnessAsync);
@@ -35,12 +36,14 @@ internal static class Endpoints
         app.MapGet("/api/pc/state", async (ILogger<WebHost> log) => Results.Json(
             new
             {
-                playing = await DesktopActions.IsPlayingAsync(log),
+                playing = await NowPlaying.IsPlayingAsync(log),
                 desktopShown = DesktopActions.IsDesktopShown(),
                 screenOn = DisplayPower.IsOn,
                 brightness = MonitorBrightness.Read(),
             },
             OvertrayJson.Options));
+        app.MapGet("/api/media", async (ILogger<WebHost> log) => Results.Json(await NowPlaying.ReadAsync(log), OvertrayJson.Options));
+        app.MapGet("/api/media/art/{key}", GetArt);
         app.MapGet("/api/system", (SystemStats stats) => Results.Json(stats.Read(), OvertrayJson.Options));
         app.MapGet("/healthz", () => Results.Ok());
     }
@@ -80,6 +83,16 @@ internal static class Endpoints
         // The id stands for an app name, and the icon behind it does not change while the app runs.
         context.Response.Headers.CacheControl = "private, max-age=86400";
         return Results.Bytes(png, "image/png");
+    }
+
+    private static IResult GetArt(string key, HttpContext context)
+    {
+        if (NowPlaying.Art(key) is not { } art)
+            return Results.NotFound();
+
+        // The key stands for one track; a new track gets a new key.
+        context.Response.Headers.CacheControl = "private, max-age=86400";
+        return Results.Bytes(art.Bytes, art.Type);
     }
 
     private static async Task<IResult> SetDefaultAsync(HttpContext context, AudioOutputService audio)
@@ -188,6 +201,16 @@ internal static class Endpoints
         }
     }
 
+    // Removes one notification from the PC's notification center; the dismissed event follows.
+    private static IResult ClearNotification(long id, HttpContext context, NotificationWatcher watcher)
+    {
+        // Same CSRF guard as the audio endpoints: JSON only.
+        if (!context.Request.HasJsonContentType())
+            return Results.StatusCode(StatusCodes.Status415UnsupportedMediaType);
+
+        return watcher.Clear(id) ? Results.NoContent() : Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+    }
+
     // A fixed list of desktop actions; any other name is a 404.
     private static IResult PcAction(string action, HttpContext context, ILogger<WebHost> log)
     {
@@ -196,6 +219,8 @@ internal static class Endpoints
             "desktop" => DesktopActions.ToggleDesktop,
             "screen-off" => DesktopActions.ScreenOff,
             "play-pause" => DesktopActions.PlayPause,
+            "next" => DesktopActions.NextTrack,
+            "previous" => DesktopActions.PreviousTrack,
             _ => null,
         };
         if (run is null)

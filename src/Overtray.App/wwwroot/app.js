@@ -35,6 +35,12 @@ const STRINGS = {
     screenOff: 'Turn the screen off',
     brightness: 'Monitor brightness',
     screenIsOff: 'The screen is off',
+    clearOnPc: 'Clear on PC',
+    previousTrack: 'Previous track',
+    nextTrack: 'Next track',
+    mediaError: 'Could not reach the player.',
+    network: 'Network, bytes per second down and up',
+    clearError: 'Could not clear the notification on the PC.',
   },
 };
 
@@ -71,6 +77,7 @@ const detailSheet = document.getElementById('detail-sheet');
 const detailPanel = detailSheet.querySelector('.sheet-panel');
 const detailTitle = document.getElementById('detail-title');
 const detailList = document.getElementById('detail-list');
+const detailClear = document.getElementById('detail-clear');
 const audioUnavailable = document.getElementById('audio-unavailable');
 const audioError = document.getElementById('audio-error');
 const announcer = document.getElementById('announcer');
@@ -111,6 +118,7 @@ function applyI18n() {
   historyPanel.setAttribute('aria-label', t('history'));
   dial.setAttribute('aria-label', t('volume'));
   historyOpen.title = t('history');
+  document.getElementById('net-reading').title = t('network');
 }
 
 function parseJson(data) {
@@ -305,11 +313,30 @@ function renderDetail() {
     return;
   }
   detailTitle.textContent = detailApp;
+  detailClear.hidden = !items.some(isClearable);
   detailList.replaceChildren(...items.map((item) => {
     const entry = document.createElement('li');
     entry.append(buildCard(item, 'card history-card'));
     return entry;
   }));
+}
+
+// Still on the PC, and a real notification rather than an "N more" summary (negative id).
+const isClearable = (item) => !item.dismissed && Number(item.id) >= 0;
+
+// The PC removes them; the dismissed events that follow dim them here.
+async function clearDetail() {
+  const ids = notifications.filter((item) => (item.app ?? '') === detailApp && isClearable(item)).map((item) => item.id);
+  detailClear.disabled = true;
+  try {
+    await Promise.all(ids.map((id) => postJson(`/api/notifications/${encodeURIComponent(id)}/clear`, {})));
+    vibrate();
+    closeDetail();
+  } catch {
+    announcer.textContent = t('clearError');
+  } finally {
+    detailClear.disabled = false;
+  }
 }
 
 function openDetail(card) {
@@ -521,7 +548,8 @@ function setLinkState(state) {
   document.body.dataset.link = state;
 }
 
-// PC load in the top bar, asked for only while the page is live and on screen.
+// PC load in the top bar and the track the PC plays, asked for only while the page is live and
+// on screen.
 const LOAD_POLL_MS = 2000;
 let loadTimer = 0;
 let loadBusy = false;
@@ -530,6 +558,46 @@ async function pollLoad() {
   clearTimeout(loadTimer);
   if (loadBusy || !live || document.hidden) return;
   loadBusy = true;
+  await Promise.all([readLoad(), readMedia()]);
+  loadBusy = false;
+  if (live && !document.hidden) loadTimer = setTimeout(pollLoad, LOAD_POLL_MS);
+}
+
+const nowPlaying = document.getElementById('now-playing');
+const npArt = document.getElementById('np-art');
+const npPlay = document.getElementById('np-play');
+
+async function readMedia() {
+  try {
+    const response = await fetch('/api/media', { credentials: 'same-origin', cache: 'no-store' });
+    if (!response.ok) return;
+    const track = await response.json();
+    nowPlaying.hidden = !track?.title;
+    if (nowPlaying.hidden) return;
+    document.getElementById('np-title').textContent = String(track.title);
+    document.getElementById('np-artist').textContent = String(track.artist ?? '');
+    const art = /^[0-9a-f]{16}$/.test(track.art ?? '') ? `/api/media/art/${track.art}` : '';
+    if (npArt.getAttribute('src') !== art) {
+      npArt.hidden = !art;
+      if (art) npArt.src = art;
+      else npArt.removeAttribute('src');
+    }
+    showOn(npPlay, Boolean(track.playing));
+    showOn(pcPlayPause, Boolean(track.playing));
+  } catch {
+    // Offline for a moment: keep the last track.
+  }
+}
+
+// Bytes per second, short: 0K, 840K, 1.2M, 35M, 1.1G.
+function formatRate(bytes) {
+  const short = (value, unit) => `${value < 10 ? value.toFixed(1).replace(/\.0$/, '') : Math.round(value)}${unit}`;
+  if (bytes >= 1e9) return short(bytes / 1e9, 'G');
+  if (bytes >= 1e6) return short(bytes / 1e6, 'M');
+  return `${Math.round(bytes / 1e3)}K`;
+}
+
+async function readLoad() {
   try {
     const response = await fetch('/api/system', { credentials: 'same-origin', cache: 'no-store' });
     const load = response.ok ? await response.json() : null;
@@ -541,12 +609,32 @@ async function pollLoad() {
       document.getElementById('memory-load').textContent = memory;
       systemLoad.hidden = false;
     }
+    // GPU is null where the driver has no GPU counters.
+    const gpu = percent(load?.gpu);
+    document.getElementById('gpu-reading').hidden = gpu === null;
+    if (gpu !== null) document.getElementById('gpu-load').textContent = gpu;
+    const net = Number.isFinite(load?.down) && Number.isFinite(load?.up);
+    document.getElementById('net-reading').hidden = !net;
+    if (net) document.getElementById('net-load').textContent = `↓${formatRate(load.down)} ↑${formatRate(load.up)}`;
   } catch {
     // Offline for a moment: keep the last values, the event stream reports the link itself.
-  } finally {
-    loadBusy = false;
   }
-  if (live && !document.hidden) loadTimer = setTimeout(pollLoad, LOAD_POLL_MS);
+}
+
+function setupNowPlaying() {
+  npArt.addEventListener('error', () => { npArt.hidden = true; });
+  for (const button of nowPlaying.querySelectorAll('.np-button')) {
+    button.addEventListener('click', () => {
+      postJson(`/api/pc/${button.dataset.action}`, {}).then(() => {
+        vibrate();
+        if (button === npPlay) showOn(npPlay, !npPlay.hasAttribute('data-on'));
+        // The player takes a moment to switch tracks; then show the new one.
+        setTimeout(readMedia, 400);
+      }, () => {
+        announcer.textContent = t('mediaError');
+      });
+    });
+  }
 }
 
 function setLive(value) {
@@ -1266,6 +1354,7 @@ function init() {
 
   linkBig.addEventListener('click', reconnectNow);
   setupPcMenu();
+  setupNowPlaying();
   historyOpen.addEventListener('click', openHistory);
   historyClose.addEventListener('click', () => closeHistory());
   document.addEventListener('keydown', (event) => {
@@ -1283,6 +1372,7 @@ function init() {
     openDetail(card);
   });
   document.getElementById('detail-scrim').addEventListener('click', () => closeDetail());
+  detailClear.addEventListener('click', clearDetail);
   trackSwipe(detailPanel, (delta) => {
     if (delta > 60 && detailList.scrollTop <= 0) closeDetail();
   });

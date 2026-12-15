@@ -51,6 +51,12 @@ let volume = 0.64;
 let muted = false;
 let fakePlaying = true;
 let fakeBrightness = 70;
+const TRACKS = [
+  { title: 'Midnight City', artist: 'M83', hue: 280 },
+  { title: 'Teardrop', artist: 'Massive Attack', hue: 200 },
+  { title: 'A Very Long Track Title That Does Not Fit On One Line', artist: 'Someone With A Long Name', hue: 30 },
+];
+let fakeTrack = 0;
 let fakeDesktop = false;
 let fakeScreenOffUntil = 0;
 let buffer = [];
@@ -228,6 +234,19 @@ async function route(req, res) {
     return sendJson(res, 202, notification);
   }
 
+  // Cleared from the phone: like the app, the dismissed event follows a poll later.
+  const clear = path.match(/^\/api\/notifications\/(-?\d+)\/clear$/);
+  if (req.method === 'POST' && clear) {
+    const notification = notifications.find((item) => item.id === Number(clear[1]));
+    if (!notification || Number(clear[1]) < 0) return send(res, 503);
+    setTimeout(() => {
+      if (notification.dismissed) return;
+      notification.dismissed = true;
+      publish('notification-dismissed', { id: notification.id });
+    }, 300);
+    return send(res, 204);
+  }
+
   // Closed on the PC: the newest notification that is still there, or ?id=.
   if (req.method === 'POST' && path === '/dev/dismiss') {
     const id = Number(url.searchParams.get('id'));
@@ -258,6 +277,27 @@ async function route(req, res) {
     console.log('brightness', fakeBrightness);
     return send(res, 204);
   }
+  // A made-up track; /dev/no-media hides it.
+  if (req.method === 'GET' && path === '/api/media') {
+    if (fakeTrack < 0) return sendJson(res, 200, null);
+    const track = TRACKS[fakeTrack % TRACKS.length];
+    return sendJson(res, 200, { title: track.title, artist: track.artist, playing: fakePlaying, art: `${String(fakeTrack % TRACKS.length).padStart(16, '0')}` });
+  }
+  if (req.method === 'GET' && path.startsWith('/api/media/art/')) {
+    const track = TRACKS[Number(path.slice('/api/media/art/'.length))];
+    if (!track) return send(res, 404);
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="hsl(${track.hue} 45% 35%)"/><circle cx="32" cy="32" r="18" fill="hsl(${track.hue} 60% 60%)"/></svg>`;
+    return send(res, 200, svg, 'image/svg+xml');
+  }
+  if (req.method === 'POST' && path === '/dev/no-media') {
+    fakeTrack = fakeTrack < 0 ? 0 : -1;
+    return sendJson(res, 200, { track: fakeTrack });
+  }
+  if (req.method === 'POST' && ['/api/pc/next', '/api/pc/previous'].includes(path)) {
+    if (fakeTrack >= 0) fakeTrack = (fakeTrack + (path.endsWith('next') ? 1 : TRACKS.length - 1)) % TRACKS.length;
+    return send(res, 204);
+  }
+
   if (req.method === 'POST' && ['/api/pc/desktop', '/api/pc/screen-off', '/api/pc/play-pause'].includes(path)) {
     console.log('pc action', path.slice('/api/pc/'.length));
     if (path === '/api/pc/play-pause') fakePlaying = !fakePlaying;
@@ -285,7 +325,8 @@ async function route(req, res) {
   // A made-up PC load that drifts a little between polls.
   if (req.method === 'GET' && path === '/api/system') {
     const drift = (base, spread) => Math.round((base + (Math.random() - 0.5) * spread) * 1000) / 1000;
-    return sendJson(res, 200, { cpu: drift(0.18, 0.2), memory: drift(0.47, 0.04) });
+    const rate = (base) => Math.round(base * (0.5 + Math.random()));
+    return sendJson(res, 200, { cpu: drift(0.18, 0.2), memory: drift(0.47, 0.04), gpu: drift(0.32, 0.2), down: rate(2_400_000), up: rate(180_000) });
   }
 
   if (req.method === 'POST' && path === '/dev/reset') {
