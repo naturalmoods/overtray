@@ -7,6 +7,11 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-15
+
+Clear notifications on the PC from the phone, now playing with cover art, GPU and network
+load, and a tray note when a newer release is out.
+
 ### Added
 
 - "Clear on PC" in an app's notification sheet removes its notifications from the Windows
