@@ -6,7 +6,6 @@ const STRINGS = {
     live: 'Live',
     disconnected: 'Disconnected',
     empty: 'No notifications yet',
-    history: 'History',
     back: 'Back',
     audio: 'Audio output',
     audioUnavailable: 'Audio switching unavailable',
@@ -55,12 +54,7 @@ const linkBigText = linkBig.querySelector('.sr-only');
 const connectionText = connection.lastElementChild;
 const empty = document.getElementById('empty');
 const latest = document.getElementById('latest');
-const historyOpen = document.getElementById('history-open');
 const systemLoad = document.getElementById('system-load');
-const historyPanel = document.getElementById('history');
-const historyBar = document.getElementById('history-bar');
-const historyClose = document.getElementById('history-close');
-const historyList = document.getElementById('history-list');
 const audioControls = document.getElementById('audio-controls');
 const muteButton = document.getElementById('audio-mute');
 const muteLabel = muteButton.querySelector('.sr-only');
@@ -103,6 +97,8 @@ let volumeHeld = false;
 let volumeLevel = 0;
 
 // The dial sweeps 270°, from -135° (0 %) to +135° (100 %); the gap sits at the bottom.
+// As many as the PC keeps (EventQueue historySize).
+const MAX_NOTIFICATIONS = 30;
 const DIAL_SWEEP = 270;
 const DIAL_TICKS = 55;
 // Colours come from the palette in style.css (6-digit hex variables), so a palette change reaches the animations too.
@@ -115,9 +111,7 @@ function applyI18n() {
   for (const element of document.querySelectorAll('[data-i18n]')) {
     element.textContent = t(element.dataset.i18n);
   }
-  historyPanel.setAttribute('aria-label', t('history'));
   dial.setAttribute('aria-label', t('volume'));
-  historyOpen.title = t('history');
   document.getElementById('net-reading').title = t('network');
 }
 
@@ -291,8 +285,6 @@ function renderLatest(animate) {
   empty.hidden = Boolean(notification);
   fitLatest();
   revealParts([...latest.children]);
-  // History only adds something when a notification does not have a card of its own on the stage.
-  historyOpen.hidden = notifications.length <= groups.length;
   if (detailSheet.classList.contains('open')) renderDetail();
 }
 
@@ -316,7 +308,7 @@ function renderDetail() {
   detailClear.hidden = !items.some(isClearable);
   detailList.replaceChildren(...items.map((item) => {
     const entry = document.createElement('li');
-    entry.append(buildCard(item, 'card history-card'));
+    entry.append(buildCard(item, 'card detail-card'));
     return entry;
   }));
 }
@@ -350,15 +342,6 @@ function openDetail(card) {
 function closeDetail(refocus = true) {
   // The card that opened the sheet is gone when the feed was redrawn meanwhile.
   return closeSheet(detailSheet, refocus && detailOpener?.isConnected ? detailOpener : null);
-}
-
-function renderHistory() {
-  historyList.replaceChildren(...notifications.map((notification) => {
-    const item = document.createElement('li');
-    item.append(buildCard(notification, 'card history-card'));
-    return item;
-  }));
-  if (!notifications.length) closeHistory(false);
 }
 
 // The chain closing. Connecting is the only slow part: the halves wait pulled back, drifting
@@ -615,7 +598,10 @@ async function readLoad() {
     if (gpu !== null) document.getElementById('gpu-load').textContent = gpu;
     const net = Number.isFinite(load?.down) && Number.isFinite(load?.up);
     document.getElementById('net-reading').hidden = !net;
-    if (net) document.getElementById('net-load').textContent = `↓${formatRate(load.down)} ↑${formatRate(load.up)}`;
+    if (net) {
+      document.getElementById('net-down').textContent = formatRate(load.down);
+      document.getElementById('net-up').textContent = formatRate(load.up);
+    }
   } catch {
     // Offline for a moment: keep the last values, the event stream reports the link itself.
   }
@@ -649,28 +635,10 @@ function setLive(value) {
     closePcMenu(false);
     closeOutputSheet(false);
     closeDetail(false);
-    closeHistory(false);
     linkScreen.getAnimations().forEach((animation) => animation.cancel());
     linkScreen.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, easing: 'ease-out' });
   }
   setLinkState(value ? 'live' : 'down');
-}
-
-function openHistory() {
-  if (!notifications.length) return;
-  renderHistory();
-  app.inert = true;
-  historyPanel.classList.add('open');
-  historyPanel.setAttribute('aria-hidden', 'false');
-  historyClose.focus({ preventScroll: true });
-}
-
-function closeHistory(refocus = true) {
-  if (!historyPanel.classList.contains('open')) return;
-  app.inert = false;
-  historyPanel.classList.remove('open');
-  historyPanel.setAttribute('aria-hidden', 'true');
-  if (refocus) historyOpen.focus({ preventScroll: true });
 }
 
 function deviceName(id) {
@@ -1092,19 +1060,16 @@ function applySnapshot(snapshot) {
   // A different instanceId means the PC restarted. Rebuild silently: no flash, no vibration.
   const restarted = instanceId !== null && snapshot.instanceId !== instanceId;
   instanceId = snapshot.instanceId ?? null;
-  notifications = Array.isArray(snapshot.notifications) ? snapshot.notifications.slice(0, 5) : [];
+  notifications = Array.isArray(snapshot.notifications) ? snapshot.notifications.slice(0, MAX_NOTIFICATIONS) : [];
   audio = normalizeAudio(snapshot.audio);
   pendingAudioId = null;
-  if (restarted) closeHistory(false);
   renderLatest(false);
-  renderHistory();
   renderAudio();
 }
 
 function applyNotification(notification) {
-  notifications = [notification, ...notifications.filter((item) => String(item.id) !== String(notification.id))].slice(0, 5);
+  notifications = [notification, ...notifications.filter((item) => String(item.id) !== String(notification.id))].slice(0, MAX_NOTIFICATIONS);
   renderLatest(true);
-  renderHistory();
 }
 
 function applyDismissed(id) {
@@ -1112,7 +1077,6 @@ function applyDismissed(id) {
   if (!notification || notification.dismissed) return;
   notification.dismissed = true;
   renderLatest(false);
-  renderHistory();
 }
 
 function applyUpdate(notification) {
@@ -1120,7 +1084,6 @@ function applyUpdate(notification) {
   if (index === -1) return;
   notifications[index] = notification;
   renderLatest(false);
-  renderHistory();
 }
 
 function showUnpaired() {
@@ -1133,7 +1096,6 @@ function showUnpaired() {
   }
   closeOutputSheet(false);
   closeDetail(false);
-  closeHistory(false);
   app.hidden = true;
   linkScreen.hidden = true;
   unpaired.hidden = false;
@@ -1355,10 +1317,8 @@ function init() {
   linkBig.addEventListener('click', reconnectNow);
   setupPcMenu();
   setupNowPlaying();
-  historyOpen.addEventListener('click', openHistory);
-  historyClose.addEventListener('click', () => closeHistory());
   document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && !closePcMenu() && !closeOutputSheet() && !closeDetail()) closeHistory();
+    if (event.key === 'Escape' && !closePcMenu() && !closeOutputSheet()) closeDetail();
   });
 
   latest.addEventListener('click', (event) => {
@@ -1377,17 +1337,6 @@ function init() {
     if (delta > 60 && detailList.scrollTop <= 0) closeDetail();
   });
 
-  // A scrolling list takes the swipe for itself; the history button still opens the history.
-  trackSwipe(document.getElementById('stage'), (delta) => {
-    if (delta < -60 && !latest.classList.contains('scrolls')) openHistory();
-  });
-  trackSwipe(historyBar, (delta) => {
-    if (delta > 60) closeHistory();
-  });
-  trackSwipe(historyList, (delta) => {
-    if (delta > 60 && historyList.scrollTop <= 0) closeHistory();
-  });
-
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
       keepAwake();
@@ -1404,7 +1353,6 @@ function init() {
   setInterval(() => {
     if (!notifications.length) return;
     renderLatest(false);
-    renderHistory();
   }, 60_000);
 
   refresh().then(() => {

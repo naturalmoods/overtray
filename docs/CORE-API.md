@@ -108,7 +108,7 @@ public sealed record StateSnapshot(string InstanceId, long Seq,
 // Events/EventQueue.cs
 public sealed class EventQueue
 {
-    public EventQueue(TimeProvider? time = null, int capacity = 200, TimeSpan? replayWindow = null /* 60 s */, int historySize = 5);
+    public EventQueue(TimeProvider? time = null, int capacity = 200, TimeSpan? replayWindow = null /* 60 s */, int historySize = 30);
     public string InstanceId { get; }            // 16 random bytes, lowercase hex, fixed per instance
     public long Seq { get; }                     // last assigned seq, 0 if none
     public PanelEvent PublishNotification(NotificationItem item);        // also pushes to history (newest first, max historySize)
