@@ -254,13 +254,14 @@ body[data-link='live'] .link-screen {
 .system-load > span {
   display: inline-flex;
   align-items: center;
-  gap: 0.35em;
 }
 
+/* Spaced by margin, not gap: a gap would also split the value from its "%". */
 .system-load svg {
   flex: none;
   width: 1.4em;
   height: 1.4em;
+  margin-inline-end: 0.35em;
 }
 
 /* The down arrow and its value, then a little room before the up arrow. */
