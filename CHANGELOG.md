@@ -7,6 +7,11 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-16
+
+Icons in the top bar, and one scrolling list of the last 30 notifications instead of a
+separate history.
+
 ### Changed
 
 - The top bar marks CPU, RAM, GPU and network with icons instead of words.
