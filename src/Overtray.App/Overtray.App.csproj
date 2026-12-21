@@ -13,7 +13,7 @@
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="NAudio.Wasapi" Version="3.3.0" />
-    <PackageReference Include="QRCoder" Version="1.9.0" />
+    <PackageReference Include="QRCoder" Version="1.10.0" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../Overtray.Core/Overtray.Core.csproj" />
