@@ -57,6 +57,7 @@ const TRACKS = [
   { title: 'A Very Long Track Title That Does Not Fit On One Line', artist: 'Someone With A Long Name', hue: 30 },
 ];
 let fakeTrack = 0;
+const TRACK_SECONDS = 240;
 let fakeDesktop = false;
 let fakeScreenOffUntil = 0;
 let buffer = [];
@@ -281,7 +282,7 @@ async function route(req, res) {
   if (req.method === 'GET' && path === '/api/media') {
     if (fakeTrack < 0) return sendJson(res, 200, null);
     const track = TRACKS[fakeTrack % TRACKS.length];
-    return sendJson(res, 200, { title: track.title, artist: track.artist, playing: fakePlaying, art: `${String(fakeTrack % TRACKS.length).padStart(16, '0')}` });
+    return sendJson(res, 200, { title: track.title, artist: track.artist, playing: fakePlaying, art: `${String(fakeTrack % TRACKS.length).padStart(16, '0')}`, progress: { position: (Date.now() / 1000) % TRACK_SECONDS, duration: TRACK_SECONDS } });
   }
   if (req.method === 'GET' && path.startsWith('/api/media/art/')) {
     const track = TRACKS[Number(path.slice('/api/media/art/'.length))];

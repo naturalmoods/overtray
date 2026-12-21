@@ -14,7 +14,7 @@
     <link rel="apple-touch-icon" href="/icons/icon-180.png">
     <link rel="preload" href="fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="fonts/GeistMono-Variable.woff2" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="style.css?v=38">
+    <link rel="stylesheet" href="style.css?v=39">
   </head>
   <body data-link="connecting">
     <section id="unpaired" class="screen-message" hidden>
@@ -115,6 +115,8 @@
 
       <main id="stage" class="stage">
         <ol id="latest" class="latest" hidden></ol>
+        <!-- Removes every listed notification from the PC's notification center. -->
+        <button id="clear-all" class="ghost clear-all" type="button" data-i18n="clearAllOnPc" hidden>Clear all on PC</button>
 
         <div id="empty" class="empty">
           <span class="empty-mark" aria-hidden="true"></span>
@@ -166,6 +168,7 @@
               <span class="sr-only" data-i18n="nextTrack">Next track</span>
             </button>
           </div>
+          <progress id="np-progress" class="np-progress" hidden></progress>
         </div>
         <!-- One brightness for all monitors; hidden when none takes it over DDC/CI. -->
         <label id="brightness-row" class="brightness-row" hidden>
@@ -205,6 +208,6 @@
     <p id="announcer" class="sr-only" aria-live="polite" aria-atomic="true"></p>
     <div id="night-shade" class="night-shade" aria-hidden="true"></div>
 
-    <script src="app.js?v=28" defer></script>
+    <script src="app.js?v=29" defer></script>
   </body>
 </html>

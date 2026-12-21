@@ -1108,6 +1108,7 @@ body[data-link='live'] .link-screen {
 
 /* The track the PC plays: cover, title and artist, then the media keys. */
 .now-playing {
+  position: relative;
   container-type: inline-size;
   flex: none;
   display: flex;
@@ -1121,6 +1122,30 @@ body[data-link='live'] .link-screen {
   border-radius: var(--radius-control);
   background: var(--surface);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+/* A thin line along the bottom edge, inside the rounded corners. */
+.np-progress {
+  position: absolute;
+  inset: auto var(--radius-control) 0;
+  width: auto;
+  height: 2px;
+  appearance: none;
+  border: 0;
+  background: var(--border);
+  color: var(--accent);
+}
+
+.np-progress::-webkit-progress-bar {
+  background: none;
+}
+
+.np-progress::-webkit-progress-value {
+  background: currentColor;
+}
+
+.np-progress::-moz-progress-bar {
+  background: currentColor;
 }
 
 .np-art {
@@ -1838,13 +1863,20 @@ body.pc-open .pc-scrim {
   margin: 0;
 }
 
-.sheet-head .ghost {
+.sheet-head .ghost,
+.clear-all {
   flex: none;
   min-height: 36px;
   color: var(--muted);
 }
 
-.sheet-head .ghost:disabled {
+.clear-all {
+  align-self: flex-end;
+  margin-top: var(--space-2);
+}
+
+.sheet-head .ghost:disabled,
+.clear-all:disabled {
   opacity: 0.5;
   cursor: default;
 }

@@ -35,8 +35,10 @@ const STRINGS = {
     brightness: 'Monitor brightness',
     screenIsOff: 'The screen is off',
     clearOnPc: 'Clear on PC',
+    clearAllOnPc: 'Clear all on PC',
     previousTrack: 'Previous track',
     nextTrack: 'Next track',
+    trackPosition: 'Track position',
     mediaError: 'Could not reach the player.',
     network: 'Network, bytes per second down and up',
     clearError: 'Could not clear the notification on the PC.',
@@ -72,6 +74,7 @@ const detailPanel = detailSheet.querySelector('.sheet-panel');
 const detailTitle = document.getElementById('detail-title');
 const detailList = document.getElementById('detail-list');
 const detailClear = document.getElementById('detail-clear');
+const clearAll = document.getElementById('clear-all');
 const audioUnavailable = document.getElementById('audio-unavailable');
 const audioError = document.getElementById('audio-error');
 const announcer = document.getElementById('announcer');
@@ -113,6 +116,7 @@ function applyI18n() {
   }
   dial.setAttribute('aria-label', t('volume'));
   document.getElementById('net-reading').title = t('network');
+  npProgress.setAttribute('aria-label', t('trackPosition'));
 }
 
 function parseJson(data) {
@@ -279,12 +283,14 @@ function renderLatest(animate) {
   if (notification && animate) {
     latest.scrollTop = 0;
     latest.querySelector('.newest').classList.add('flash');
-    vibrate();
+    // At night the lit page is enough.
+    if (!isNight(new Date().getHours())) vibrate();
     announce(notification);
   }
   empty.hidden = Boolean(notification);
+  clearAll.hidden = !notifications.some(isClearable);
   fitLatest();
-  revealParts([...latest.children]);
+  revealParts([...latest.children, clearAll]);
   if (detailSheet.classList.contains('open')) renderDetail();
 }
 
@@ -317,18 +323,22 @@ function renderDetail() {
 const isClearable = (item) => !item.dismissed && Number(item.id) >= 0;
 
 // The PC removes them; the dismissed events that follow dim them here.
-async function clearDetail() {
-  const ids = notifications.filter((item) => (item.app ?? '') === detailApp && isClearable(item)).map((item) => item.id);
-  detailClear.disabled = true;
+async function clearOnPc(items, button) {
+  button.disabled = true;
   try {
-    await Promise.all(ids.map((id) => postJson(`/api/notifications/${encodeURIComponent(id)}/clear`, {})));
+    await Promise.all(items.filter(isClearable).map((item) => postJson(`/api/notifications/${encodeURIComponent(item.id)}/clear`, {})));
     vibrate();
-    closeDetail();
+    return true;
   } catch {
     announcer.textContent = t('clearError');
+    return false;
   } finally {
-    detailClear.disabled = false;
+    button.disabled = false;
   }
+}
+
+async function clearDetail() {
+  if (await clearOnPc(notifications.filter((item) => (item.app ?? '') === detailApp), detailClear)) closeDetail();
 }
 
 function openDetail(card) {
@@ -503,6 +513,7 @@ function revealApp(shrinkAt) {
   revealParts([
     document.querySelector('.topbar'),
     ...latest.children,
+    clearAll,
     document.getElementById('empty'),
     dial,
     brightnessRow,
@@ -549,6 +560,7 @@ async function pollLoad() {
 const nowPlaying = document.getElementById('now-playing');
 const npArt = document.getElementById('np-art');
 const npPlay = document.getElementById('np-play');
+const npProgress = document.getElementById('np-progress');
 
 async function readMedia() {
   try {
@@ -564,6 +576,12 @@ async function readMedia() {
       npArt.hidden = !art;
       if (art) npArt.src = art;
       else npArt.removeAttribute('src');
+    }
+    // Not every player reports a timeline.
+    npProgress.hidden = !track.progress;
+    if (track.progress) {
+      npProgress.max = track.progress.duration;
+      npProgress.value = track.progress.position;
     }
     showOn(npPlay, Boolean(track.playing));
     showOn(pcPlayPause, Boolean(track.playing));
@@ -1333,6 +1351,7 @@ function init() {
   });
   document.getElementById('detail-scrim').addEventListener('click', () => closeDetail());
   detailClear.addEventListener('click', clearDetail);
+  clearAll.addEventListener('click', () => clearOnPc(notifications, clearAll));
   trackSwipe(detailPanel, (delta) => {
     if (delta > 60 && detailList.scrollTop <= 0) closeDetail();
   });

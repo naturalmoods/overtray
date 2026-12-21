@@ -1,13 +1,15 @@
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Extensions.Logging;
+using Overtray.Core.Media;
 using Windows.Media.Control;
 using Windows.Storage.Streams;
 
 namespace Overtray.App.Windows;
 
 // Art: key of the cover served at /api/media/art/{Art}, null when the player gives none.
-internal sealed record Track(string Title, string Artist, bool Playing, string? Art);
+// Progress: null when the player reports no usable timeline.
+internal sealed record Track(string Title, string Artist, bool Playing, string? Art, TrackProgress? Progress);
 
 // The media session Windows sends the media keys to: whether it plays, and what. Titles are
 // never logged.
@@ -49,10 +51,16 @@ internal static class NowPlaying
             if (media is null || string.IsNullOrWhiteSpace(media.Title))
                 return null;
 
-            var playing = session.GetPlaybackInfo().PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
+            var playback = session.GetPlaybackInfo();
+            var playing = playback.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
+            var progress = session.GetTimelineProperties() is { } timeline
+                ? TrackProgress.At(
+                    DateTimeOffset.UtcNow, timeline.StartTime, timeline.EndTime, timeline.Position, timeline.LastUpdatedTime,
+                    playing, playback.PlaybackRate ?? 1)
+                : null;
             var key = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(
                 $"{session.SourceAppUserModelId}\n{media.Title}\n{media.Artist}")))[..16];
-            return new Track(media.Title, media.Artist ?? "", playing, await ArtAsync(key, media.Thumbnail).ConfigureAwait(false));
+            return new Track(media.Title, media.Artist ?? "", playing, await ArtAsync(key, media.Thumbnail).ConfigureAwait(false), progress);
         }
         catch (Exception ex)
         {
