@@ -7,6 +7,17 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- "Clear all on PC" under the notification list removes every listed notification from the
+  Windows notification center.
+- A thin line under the now playing strip shows how far the track is, for players that report
+  it.
+
+### Changed
+
+- Between 21:00 and 07:00 a new notification lights the phone page but no longer vibrates.
+
 ## [0.4.0] - 2026-12-16
 
 Icons in the top bar, and one scrolling list of the last 30 notifications instead of a

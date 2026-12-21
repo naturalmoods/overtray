@@ -77,6 +77,18 @@ public static class GpuLoad
 }
 ```
 
+## Overtray.Core.Media (Media/TrackProgress.cs)
+
+```csharp
+public sealed record TrackProgress(double Position, double Duration)   // seconds
+{
+    // The reported position plus, while playing, the time since the report (times rate), within the track.
+    // null without a length, or when the report is older than the whole track.
+    public static TrackProgress? At(
+        DateTimeOffset now, TimeSpan start, TimeSpan end, TimeSpan position, DateTimeOffset reportedAt, bool playing, double rate);
+}
+```
+
 ## Overtray.Core.Updates (Updates/ReleaseTag.cs)
 
 ```csharp

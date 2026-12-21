@@ -60,7 +60,7 @@ The developer setup is in [docs/SETUP.md#developers](docs/SETUP.md#developers).
 
 ## Privacy
 
-- Notifications live in RAM only. The PC keeps the last five, the phone page displays them
+- Notifications live in RAM only. The PC keeps the last 30, the phone page displays them
   and stores nothing. No notification text is written to disk or to the logs.
 - The web server listens on loopback, and the only way in is Tailscale. `tailscale funnel`
   is never used, so nothing is reachable from the internet.

@@ -65,7 +65,7 @@ A részletek, a telefon akkumulátor-beállításai és a hibaelhárítás:
 
 ## Adatvédelem
 
-- Az értesítések kizárólag a memóriában élnek. A PC az utolsó ötöt tartja, a telefon oldala
+- Az értesítések kizárólag a memóriában élnek. A PC az utolsó 30-at tartja, a telefon oldala
   megjeleníti őket és nem tárol semmit. Értesítésszöveg soha nem kerül lemezre vagy a
   naplóba.
 - A webkiszolgáló csak a loopback interfészen figyel, bejutni kizárólag a Tailscale-en
