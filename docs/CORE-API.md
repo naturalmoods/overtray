@@ -60,6 +60,8 @@ public sealed class BurstLimiter
     public BurstLimiter(int maxPerWindow = 10, TimeSpan? window = null /* default 10 s */, TimeProvider? time = null);
     // Fixed window per app (case-insensitive app name). true = forward, false = suppressed (counted).
     public bool TryAcquire(string app);
+    // True while a suppressed count still waits for DrainSuppressed.
+    public bool HasSuppressed { get; }
     // Apps whose window has ended with suppressed > 0; each returned once, then reset.
     public IReadOnlyList<SuppressedBurst> DrainSuppressed();
 }

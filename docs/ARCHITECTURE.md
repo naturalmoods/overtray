@@ -41,7 +41,7 @@
 │                                                                │
 │  Windows notification center         Windows Core Audio        │
 │        │ GetNotificationsAsync            │ MMDevice API        │
-│        ▼ (polled every second)            ▼ + IPolicyConfig     │
+│        ▼ (on change, or 30 s)             ▼ + IPolicyConfig     │
 │  ┌─────────────────────┐        ┌──────────────────────┐       │
 │  │ NotificationWatcher │        │ AudioOutputService   │       │
 │  └─────────┬───────────┘        └──────────┬───────────┘       │
@@ -78,15 +78,15 @@
 **NotificationWatcher**
 - On startup, `UserNotificationListener.Current.GetAccessStatus()`. Without access, a tray-menu item calls `RequestAccessAsync()` on the UI thread.
 - On startup it records the IDs of the notifications already present (baseline) and never forwards those.
-- Every second it calls `GetNotificationsAsync(NotificationKinds.Toast)`. A new ID becomes an event:
-  - source: `AppInfo.DisplayInfo.DisplayName`
+- On `NotificationChanged`, and at least every 30 seconds, it calls `GetNotificationsAsync(NotificationKinds.Toast)`. A new ID becomes an event:
+  - source: `AppInfo.DisplayInfo.DisplayName`, read once per notification (it calls into Windows services, too expensive to repeat on every poll)
   - time: `CreationTime`
   - text: `Notification.Visual.GetBinding(KnownNotificationBindings.ToastGeneric).GetTextElements()`, lines kept in their original order
   - icon: the Start menu entry `shell:AppsFolder\<AppInfo.AppUserModelId>` through `IShellItemImageFactory` (64×64, encoded as PNG), read once per app name on an STA thread and kept in memory (`AppIcons`). Unlike `AppDisplayInfo.GetLogo`, this works for classic Win32 apps such as Thunderbird too. Windows hands a listener no images or buttons from the toast itself, so avatars and actions cannot be shown.
 - De-duplication by ID and content hash. Same ID with changed content becomes a `notification-update` event.
 - An ID that disappears from the notification center (closed, cleared or expired on the PC) becomes a `notification-dismissed` event, unless the same content is still there under a new ID (an app that removed and re-added its toast).
 - Per-app burst limit (PhoneBox pattern): at most 10 items per 10 seconds, the rest summarized.
-- Polling instead of the `NotificationChanged` event, which is unreliable in desktop apps. Probe 1 measures this.
+- Reading the list is the main CPU cost of the app (about 70 ms with 45 notifications in the center, plus the Windows services behind it), so it is not polled quickly. Changes are grouped (200 ms) and the reads are at least 1 second apart. The 30-second read catches a missed event and updated toast data (`ToastNotifier.Update`), which raises no event. Without access to the event it reads about every 4 seconds (a 3-second wait plus the gap), also while a burst summary is due.
 
 **AudioOutputService** (based on PhoneBox `ControlDeck.Native.cs`)
 - Active output devices and the default output: NAudio `MMDeviceEnumerator`.
@@ -514,7 +514,7 @@ A self-signed certificate is fine for the maintainer, but every user would have 
 
 | Risk | Mitigation |
 |---|---|
-| Notifications that disappear between two polls are missed | Probe 1 measures it. If common, poll faster or try the `NotificationChanged` event. |
+| Notifications that disappear between two polls are missed | The center is read about 0.2 seconds after `NotificationChanged`; only one that comes and goes faster, or within the 1-second gap after a read, is missed. |
 | Some apps' notifications never reach the notification center | Probe 1, with at least 3 sources (two apps, one Windows component). |
 | `IPolicyConfig` breaks in a Windows update | The audio card shows "unavailable", notifications keep working. |
 | The Tailscale VPN drains or gets killed on the phone | The phone is on a charger. The one-hour test covers it. Fallback: own subdomain with Let's Encrypt. |

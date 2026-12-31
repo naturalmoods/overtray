@@ -18,9 +18,11 @@ public sealed class BurstLimiterTests
 
         Assert.False(limiter.TryAcquire("Outlook"));
         Assert.Empty(limiter.DrainSuppressed());
+        Assert.True(limiter.HasSuppressed);
 
         time.Advance(TimeSpan.FromSeconds(10));
         var suppressed = Assert.Single(limiter.DrainSuppressed());
+        Assert.False(limiter.HasSuppressed);
         Assert.Equal("Outlook", suppressed.App);
         Assert.Equal(1, suppressed.Count);
         Assert.Empty(limiter.DrainSuppressed());

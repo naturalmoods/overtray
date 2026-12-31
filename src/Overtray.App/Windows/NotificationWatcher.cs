@@ -11,7 +11,15 @@ internal enum NotificationAccess { Unknown, Granted, Denied, Unavailable }
 
 internal sealed class NotificationWatcher : IDisposable
 {
-    private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(1);
+    // Reading the list costs CPU here and in the Windows notification services, more with every
+    // notification in the center. So it is read when Windows reports a change; the safety interval
+    // catches a missed event and changed text, which raises no event. PollInterval is for when
+    // there are no events.
+    private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(3);
+    private static readonly TimeSpan SafetyInterval = TimeSpan.FromSeconds(30);
+    // Changes come in groups: wait a little for the rest, and never read more often than MinGap.
+    private static readonly TimeSpan ChangeDebounce = TimeSpan.FromMilliseconds(200);
+    private static readonly TimeSpan MinGap = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan FailureInterval = TimeSpan.FromSeconds(5);
 
     private readonly EventQueue _queue;
@@ -22,8 +30,15 @@ internal sealed class NotificationWatcher : IDisposable
     private readonly BurstLimiter _limiter;
     private readonly CancellationTokenSource _cts = new();
     private readonly object _gate = new();
+    private readonly SemaphoreSlim _changed = new(0);
 
-    // Dedup, BurstLimiter and these fields are only touched on the polling loop's thread.
+    // The app of each notification in the center: reading AppInfo calls into Windows services, too
+    // expensive to repeat on every poll.
+    private readonly Dictionary<uint, (string Name, string? AppUserModelId)> _apps = [];
+
+    // Dedup, BurstLimiter, _apps and these fields are only touched on the polling loop's thread.
+    private UserNotificationListener? _subscribed;
+    private bool _subscribeFailed;
     private bool _baselineTaken;
     private bool _mappingFailureLogged;
     private long _syntheticId;
@@ -69,7 +84,7 @@ internal sealed class NotificationWatcher : IDisposable
         return Access;
     }
 
-    // Starts the 1-second polling loop on a background task. Idempotent.
+    // Starts the polling loop on a background task. Idempotent.
     public void Start()
     {
         lock (_gate)
@@ -104,7 +119,7 @@ internal sealed class NotificationWatcher : IDisposable
     }
 
     // Removes a notification from the Windows notification center at the phone's request; the next
-    // poll sees it gone and sends the usual notification-dismissed event.
+    // read sees it gone and sends the usual notification-dismissed event.
     public bool Clear(long id)
     {
         // Negative ids are the phone-only "N more notifications" summaries.
@@ -140,43 +155,108 @@ internal sealed class NotificationWatcher : IDisposable
 
     private async Task RunAsync(CancellationToken ct)
     {
-        using var timer = new PeriodicTimer(PollInterval);
         var failures = 0;
         try
         {
-            while (await timer.WaitForNextTickAsync(ct).ConfigureAwait(false))
+            while (true)
             {
+                var interval = failures >= 5 ? FailureInterval
+                    : failures > 0 || _subscribed is null || _limiter.HasSuppressed ? PollInterval
+                    : SafetyInterval;
+                if (await _changed.WaitAsync(interval, ct).ConfigureAwait(false))
+                {
+                    await Task.Delay(ChangeDebounce, ct).ConfigureAwait(false);
+                    while (_changed.Wait(0, ct))
+                    {
+                        // One read covers every change reported so far.
+                    }
+                }
+
                 try
                 {
                     await TickAsync().ConfigureAwait(false);
                     failures = 0;
-                    timer.Period = PollInterval;
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
                     failures++;
                     LogFailure("Notification poll failed", ex);
-                    if (failures >= 5)
-                        timer.Period = FailureInterval;
                 }
+
+                await Task.Delay(MinGap, ct).ConfigureAwait(false);
             }
         }
         catch (OperationCanceledException)
         {
             // Disposed.
         }
+        finally
+        {
+            Unsubscribe();
+        }
     }
+
+    // Tried once per access grant: where Windows refuses the event, polling goes on as before.
+    private void Subscribe()
+    {
+        if (_subscribed is not null || _subscribeFailed)
+            return;
+
+        try
+        {
+            var listener = UserNotificationListener.Current;
+            listener.NotificationChanged += OnNotificationChanged;
+            _subscribed = listener;
+            _log.LogInformation("Notification change events on");
+        }
+        catch (Exception ex)
+        {
+            _subscribeFailed = true;
+            LogFailure("Notification change events not available, polling instead", ex);
+        }
+    }
+
+    private void Unsubscribe()
+    {
+        var listener = _subscribed;
+        _subscribed = null;
+        _subscribeFailed = false;
+        if (listener is null)
+            return;
+
+        try
+        {
+            listener.NotificationChanged -= OnNotificationChanged;
+        }
+        catch (Exception ex)
+        {
+            LogFailure("Unsubscribing from notification changes failed", ex);
+        }
+    }
+
+    // Runs on a Windows callback thread: only wakes the loop.
+    private void OnNotificationChanged(UserNotificationListener sender, UserNotificationChangedEventArgs args) => _changed.Release();
 
     private async Task TickAsync()
     {
         SetAccess(QueryAccess());
         if (Access != NotificationAccess.Granted)
+        {
+            Unsubscribe();
             return;
+        }
+
+        // Before the read, so a change during it is not lost.
+        Subscribe();
 
         var notifications = await UserNotificationListener.Current
             .GetNotificationsAsync(NotificationKinds.Toast)
             .AsTask()
             .ConfigureAwait(false);
+
+        var ids = notifications.Select(notification => notification.Id).ToHashSet();
+        foreach (var id in _apps.Keys.Where(id => !ids.Contains(id)).ToList())
+            _apps.Remove(id);
 
         var items = new List<(NotificationItem Item, string? AppUserModelId)>(notifications.Count);
         foreach (var notification in notifications)
@@ -237,8 +317,11 @@ internal sealed class NotificationWatcher : IDisposable
         }
     }
 
-    private static (NotificationItem Item, string? AppUserModelId) Map(UserNotification notification)
+    private (string Name, string? AppUserModelId) AppOf(UserNotification notification)
     {
+        if (_apps.TryGetValue(notification.Id, out var known))
+            return known;
+
         var app = "Unknown app";
         string? appUserModelId = null;
         try
@@ -248,11 +331,21 @@ internal sealed class NotificationWatcher : IDisposable
             var name = info.DisplayInfo.DisplayName;
             if (!string.IsNullOrWhiteSpace(name))
                 app = name;
+
+            _apps[notification.Id] = (app, appUserModelId);
         }
         catch (Exception)
         {
-            // Apps can be uninstalled or restricted while their toast is still in the center.
+            // Apps can be uninstalled or restricted while their toast is still in the center. Not
+            // kept, so a passing failure does not leave the notification nameless.
         }
+
+        return (app, appUserModelId);
+    }
+
+    private (NotificationItem Item, string? AppUserModelId) Map(UserNotification notification)
+    {
+        var (app, appUserModelId) = AppOf(notification);
 
         var lines = new List<string>();
         var binding = notification.Notification?.Visual?.GetBinding(KnownNotificationBindings.ToastGeneric);

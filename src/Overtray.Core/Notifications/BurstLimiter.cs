@@ -40,6 +40,9 @@ public sealed class BurstLimiter
         return false;
     }
 
+    // True while a summary is still owed by DrainSuppressed.
+    public bool HasSuppressed => _windows.Values.Any(state => state.Suppressed > 0);
+
     public IReadOnlyList<SuppressedBurst> DrainSuppressed()
     {
         var now = _time.GetUtcNow();

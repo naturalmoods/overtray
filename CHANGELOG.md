@@ -17,6 +17,9 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Changed
 
 - Between 21:00 and 07:00 a new notification lights the phone page but no longer vibrates.
+- Lower CPU use: the notification center is read when Windows reports a change instead of every
+  second, and the app of a notification is looked up only once. New notifications reach the
+  phone sooner; changed text in an existing one can take up to 30 seconds.
 
 ## [0.4.0] - 2026-12-16
 

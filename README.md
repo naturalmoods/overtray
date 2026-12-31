@@ -24,8 +24,8 @@ The connection animation as a video: [connect-animation.mp4](docs/videos/connect
 
 ## How it works
 
-- A small .NET 10 tray app on the PC polls the Windows notification listener every second
-  and keeps the recent events in memory.
+- A small .NET 10 tray app on the PC reads the Windows notification center whenever Windows
+  reports a change, and keeps the recent events in memory.
 - A web server in the same process listens on `127.0.0.1` only.
 - `tailscale serve` publishes it as `https://<pc-name>.<tailnet>.ts.net` with a real
   certificate, reachable only from your tailnet.

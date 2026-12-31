@@ -26,8 +26,8 @@ A csatlakozási animáció videóként: [connect-animation.mp4](docs/videos/conn
 
 ## Hogyan működik
 
-- A PC-n egy kis .NET 10-es tálcaalkalmazás fut. Másodpercenként lekérdezi a Windows
-  értesítésfigyelőjét, és az eseményeket a memóriában tartja.
+- A PC-n egy kis .NET 10-es tálcaalkalmazás fut. Kiolvassa a Windows értesítési
+  központját, amikor a Windows változást jelez, és az eseményeket a memóriában tartja.
 - Ugyanabban a folyamatban egy webkiszolgáló figyel, kizárólag a `127.0.0.1` címen.
 - A `tailscale serve` teszi elérhetővé `https://<gépnév>.<tailnet>.ts.net` címen, érvényes
   tanúsítvánnyal, csak a tailnetről.
