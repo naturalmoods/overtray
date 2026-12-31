@@ -7,6 +7,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-31
+
+Far lower CPU use on the PC, and "Clear all on PC" on the phone page.
+
 ### Added
 
 - "Clear all on PC" under the notification list removes every listed notification from the
